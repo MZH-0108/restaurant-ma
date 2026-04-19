@@ -21,27 +21,40 @@
       </div>
       
       <div class="login-tabs">
-        <div class="tab-item active">账号登录</div>
-        <div class="tab-item disabled">验证码登录</div>
+        <div 
+          class="tab-item" 
+          :class="{ active: loginType === 'password' }"
+          @click="loginType = 'password'"
+        >
+          账号登录
+        </div>
+        <div 
+          class="tab-item" 
+          :class="{ active: loginType === 'code' }"
+          @click="handleCodeLogin"
+        >
+          验证码登录
+        </div>
       </div>
       
       <el-form
         ref="loginFormRef"
         :model="loginForm"
-        :rules="loginRules"
+        :rules="currentRules"
         class="login-form"
       >
-        <el-form-item prop="username">
+        <el-form-item prop="phone">
           <el-input
-            v-model="loginForm.username"
-            placeholder="请输入用户名/手机号"
+            v-model="loginForm.phone"
+            placeholder="请输入手机号"
             size="large"
             prefix-icon="User"
             class="custom-input"
+            maxlength="11"
           />
         </el-form-item>
         
-        <el-form-item prop="password">
+        <el-form-item prop="password" v-if="loginType === 'password'">
           <el-input
             v-model="loginForm.password"
             type="password"
@@ -54,9 +67,31 @@
           />
         </el-form-item>
         
-        <div class="form-options">
+        <el-form-item prop="code" v-else>
+          <div class="code-input-wrapper">
+            <el-input
+              v-model="loginForm.code"
+              placeholder="请输入验证码"
+              size="large"
+              prefix-icon="Key"
+              class="custom-input code-input"
+              maxlength="6"
+            />
+            <el-button 
+              type="primary" 
+              size="large" 
+              class="send-code-btn"
+              :disabled="countdown > 0"
+              @click="sendCode"
+            >
+              {{ countdown > 0 ? `${countdown}s后重试` : '获取验证码' }}
+            </el-button>
+          </div>
+        </el-form-item>
+        
+        <div class="form-options" v-if="loginType === 'password'">
           <el-checkbox v-model="rememberMe" size="small">记住密码</el-checkbox>
-          <span class="forgot-link">忘记密码？</span>
+          <span class="forgot-link" @click="handleForgotPassword">忘记密码？</span>
         </div>
         
         <el-form-item>
@@ -79,19 +114,19 @@
           <span class="line"></span>
         </div>
         <div class="login-methods">
-          <div class="method-item">
+          <div class="method-item" @click="handleOtherLogin('wechat')">
             <div class="method-icon wechat">
               <el-icon><ChatDotRound /></el-icon>
             </div>
             <span>微信</span>
           </div>
-          <div class="method-item">
+          <div class="method-item" @click="handleOtherLogin('alipay')">
             <div class="method-icon alipay">
               <el-icon><Wallet /></el-icon>
             </div>
             <span>支付宝</span>
           </div>
-          <div class="method-item">
+          <div class="method-item" @click="handleOtherLogin('qq')">
             <div class="method-icon qq">
               <el-icon><Service /></el-icon>
             </div>
@@ -109,31 +144,98 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ChatDotRound, Wallet, Service, Key } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const userStore = useUserStore()
 const loginFormRef = ref(null)
 const loading = ref(false)
 const rememberMe = ref(false)
+const loginType = ref('password')
+const countdown = ref(0)
+let countdownTimer = null
 
 const loginForm = reactive({
-  username: '',
-  password: ''
+  phone: '',
+  password: '',
+  code: ''
 })
 
-const loginRules = {
-  username: [
-    { required: true, message: '请输入用户名', trigger: 'blur' },
-    { min: 2, max: 20, message: '用户名长度在 2 到 20 个字符', trigger: 'blur' }
+const passwordRules = {
+  phone: [
+    { required: true, message: '请输入手机号', trigger: 'blur' },
+    { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号', trigger: 'blur' }
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
     { min: 6, max: 20, message: '密码长度在 6 到 20 个字符', trigger: 'blur' }
   ]
+}
+
+const codeRules = {
+  phone: [
+    { required: true, message: '请输入手机号', trigger: 'blur' },
+    { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号', trigger: 'blur' }
+  ],
+  code: [
+    { required: true, message: '请输入验证码', trigger: 'blur' },
+    { len: 6, message: '验证码为6位数字', trigger: 'blur' }
+  ]
+}
+
+const currentRules = computed(() => {
+  return loginType.value === 'password' ? passwordRules : codeRules
+})
+
+const sendCode = () => {
+  if (!loginForm.phone) {
+    ElMessage.warning('请先输入手机号')
+    return
+  }
+  if (!/^1[3-9]\d{9}$/.test(loginForm.phone)) {
+    ElMessage.warning('请输入正确的手机号')
+    return
+  }
+  
+  ElMessage.success('验证码已发送：123456')
+  countdown.value = 60
+  
+  countdownTimer = setInterval(() => {
+    countdown.value--
+    if (countdown.value <= 0) {
+      clearInterval(countdownTimer)
+      countdownTimer = null
+    }
+  }, 1000)
+}
+
+const handleCodeLogin = () => {
+  loginType.value = 'code'
+}
+
+const handleForgotPassword = () => {
+  ElMessageBox.prompt('请输入您的手机号，我们将发送重置密码链接到您的手机', '忘记密码', {
+    confirmButtonText: '发送',
+    cancelButtonText: '取消',
+    inputPattern: /^1[3-9]\d{9}$/,
+    inputErrorMessage: '请输入正确的手机号'
+  }).then(({ value }) => {
+    ElMessage.success(`重置密码链接已发送到 ${value}`)
+  }).catch(() => {})
+}
+
+const handleOtherLogin = (type) => {
+  const names = {
+    wechat: '微信',
+    alipay: '支付宝',
+    qq: 'QQ'
+  }
+  
+  ElMessage.info(`${names[type]}登录功能开发中，敬请期待`)
 }
 
 const handleLogin = async () => {
@@ -142,20 +244,108 @@ const handleLogin = async () => {
   await loginFormRef.value.validate(async (valid) => {
     if (valid) {
       loading.value = true
+      
       setTimeout(() => {
-        const result = userStore.validateLogin(loginForm.username, loginForm.password)
-        loading.value = false
-        
-        if (result.success) {
-          ElMessage.success(result.message)
-          router.push('/restaurant')
+        if (loginType.value === 'code') {
+          if (loginForm.code === '123456') {
+            const users = JSON.parse(localStorage.getItem('users') || '[]')
+            let user = users.find(u => u.phone === loginForm.phone || u.username === loginForm.phone)
+            
+            if (!user) {
+              user = {
+                username: 'user_' + loginForm.phone.slice(-4),
+                phone: loginForm.phone,
+                email: loginForm.phone + '@example.com',
+                password: '123456'
+              }
+              users.push(user)
+              localStorage.setItem('users', JSON.stringify(users))
+            }
+            
+            userStore.login({ 
+              username: user.username, 
+              email: user.email,
+              phone: user.phone 
+            })
+            
+            if (rememberMe.value) {
+              localStorage.setItem('rememberedUser', JSON.stringify({
+                phone: loginForm.phone,
+                timestamp: Date.now()
+              }))
+            }
+            
+            ElMessage.success('登录成功')
+            router.push('/restaurant')
+          } else {
+            ElMessage.error('验证码错误，测试验证码：123456')
+          }
         } else {
-          ElMessage.error(result.message)
+          const users = JSON.parse(localStorage.getItem('users') || '[]')
+          let user = users.find(u => 
+            (u.phone === loginForm.phone || u.username === loginForm.phone) && 
+            u.password === loginForm.password
+          )
+          
+          if (user) {
+            userStore.login({ 
+              username: user.username, 
+              email: user.email,
+              phone: user.phone 
+            })
+            
+            if (rememberMe.value) {
+              localStorage.setItem('rememberedUser', JSON.stringify({
+                phone: loginForm.phone,
+                password: loginForm.password,
+                timestamp: Date.now()
+              }))
+            } else {
+              localStorage.removeItem('rememberedUser')
+            }
+            
+            ElMessage.success('登录成功')
+            router.push('/restaurant')
+          } else {
+            ElMessage.error('手机号或密码错误')
+          }
         }
+        
+        loading.value = false
       }, 500)
     }
   })
 }
+
+onMounted(() => {
+  const remembered = localStorage.getItem('rememberedUser')
+  if (remembered) {
+    try {
+      const data = JSON.parse(remembered)
+      const now = Date.now()
+      const expireTime = 7 * 24 * 60 * 60 * 1000
+      
+      if (now - data.timestamp < expireTime) {
+        loginForm.phone = data.phone || ''
+        if (data.password) {
+          loginForm.password = data.password
+          rememberMe.value = true
+        }
+      } else {
+        localStorage.removeItem('rememberedUser')
+      }
+    } catch (e) {
+      localStorage.removeItem('rememberedUser')
+    }
+  }
+})
+
+onUnmounted(() => {
+  if (countdownTimer) {
+    clearInterval(countdownTimer)
+    countdownTimer = null
+  }
+})
 </script>
 
 <style scoped>
@@ -374,6 +564,36 @@ const handleLogin = async () => {
 
 .custom-input :deep(.el-input__inner) {
   font-size: 15px;
+}
+
+.code-input-wrapper {
+  display: flex;
+  gap: 12px;
+}
+
+.code-input {
+  flex: 1;
+}
+
+.send-code-btn {
+  min-width: 120px;
+  height: 52px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ff6b00 0%, #ff8c33 100%);
+  border: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.send-code-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(255, 107, 0, 0.4);
+}
+
+.send-code-btn:disabled {
+  background: #ddd;
+  color: #999;
+  cursor: not-allowed;
 }
 
 .form-options {

@@ -2,7 +2,7 @@
   <div class="profile-container">
     <div class="profile-header">
       <div class="header-bg"></div>
-      <div class="user-info-wrapper">
+      <div class="user-info-wrapper" @click="editUserInfo">
         <div class="avatar-wrapper">
           <span class="avatar-icon">👤</span>
         </div>
@@ -34,7 +34,7 @@
         </div>
         <div class="status-item" @click="goToOrders('preparing')">
           <div class="status-icon-wrapper">
-            <el-icon class="status-icon"><CookingPot /></el-icon>
+            <el-icon class="status-icon"><Service /></el-icon>
             <el-badge v-if="getOrderCount('preparing') > 0" :value="getOrderCount('preparing')" class="status-badge" />
           </div>
           <span class="status-text">备餐中</span>
@@ -164,6 +164,11 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useOrderStore } from '@/stores/order'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { 
+  ArrowRight, Wallet, Van, CircleCheck, Location, 
+  Ticket, Star, Clock, Service, Setting, InfoFilled,
+  HomeFilled, Document, UserFilled
+} from '@element-plus/icons-vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -179,6 +184,10 @@ const goToOrders = (status) => {
 
 const goToAddresses = () => {
   router.push('/addresses')
+}
+
+const editUserInfo = () => {
+  ElMessage.info('个人信息编辑功能开发中')
 }
 
 const showFeatureTip = () => {

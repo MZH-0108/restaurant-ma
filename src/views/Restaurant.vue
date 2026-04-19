@@ -437,27 +437,91 @@
               <el-icon class="add-icon"><Plus /></el-icon>
               <span class="add-text">添加收货地址</span>
             </div>
-            <div
-              v-else
-              v-for="address in orderStore.addresses"
-              :key="address.id"
-              class="address-item"
-              :class="{ selected: selectedAddressId === address.id }"
-              @click="selectAddress(address.id)"
-            >
-              <div class="address-content">
-                <div class="address-header">
-                  <span class="address-name">{{ address.name }}</span>
-                  <span class="address-phone">{{ address.phone }}</span>
-                  <el-tag v-if="address.isDefault" size="small" type="danger">默认</el-tag>
-                  <el-tag v-if="address.tag" size="small">{{ address.tag }}</el-tag>
-                </div>
-                <div class="address-detail">
-                  {{ address.province }}{{ address.city }}{{ address.district }}{{ address.detail }}
+            <template v-else>
+              <div
+                v-if="!showAllAddresses"
+                class="address-item selected"
+                @click="selectAddress(defaultAddress?.id)"
+              >
+                <div class="address-content">
+                  <div class="address-header">
+                    <span class="address-name">{{ defaultAddress?.name }}</span>
+                    <span class="address-phone">{{ defaultAddress?.phone }}</span>
+                    <el-tag v-if="defaultAddress?.isDefault" size="small" type="danger">默认</el-tag>
+                    <el-tag v-if="defaultAddress?.tag" size="small">{{ defaultAddress?.tag }}</el-tag>
+                  </div>
+                  <div class="address-detail">
+                    {{ defaultAddress?.province }}{{ defaultAddress?.city }}{{ defaultAddress?.district }}{{ defaultAddress?.detail }}
+                  </div>
                 </div>
               </div>
-              <el-radio :model-value="selectedAddressId" :value="address.id" class="address-radio"></el-radio>
+              <div
+                v-if="showAllAddresses"
+                v-for="address in orderStore.addresses"
+                :key="address.id"
+                class="address-item"
+                :class="{ selected: selectedAddressId === address.id }"
+                @click="selectAddress(address.id)"
+              >
+                <div class="address-content">
+                  <div class="address-header">
+                    <span class="address-name">{{ address.name }}</span>
+                    <span class="address-phone">{{ address.phone }}</span>
+                    <el-tag v-if="address.isDefault" size="small" type="danger">默认</el-tag>
+                    <el-tag v-if="address.tag" size="small">{{ address.tag }}</el-tag>
+                  </div>
+                  <div class="address-detail">
+                    {{ address.province }}{{ address.city }}{{ address.district }}{{ address.detail }}
+                  </div>
+                </div>
+                <el-radio :model-value="selectedAddressId" :value="address.id" class="address-radio"></el-radio>
+              </div>
+              <div 
+                v-if="orderStore.addresses.length > 1"
+                class="toggle-address-btn"
+                @click="showAllAddresses = !showAllAddresses"
+              >
+                <span>{{ showAllAddresses ? '收起' : `还有 ${orderStore.addresses.length - 1} 个地址` }}</span>
+                <el-icon :class="{ rotated: showAllAddresses }"><ArrowDown /></el-icon>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- 配送时间（仅外卖配送显示） -->
+        <div class="delivery-time-section" v-if="deliveryType === 'takeout'">
+          <div class="section-header">
+            <span class="section-title">配送时间</span>
+          </div>
+          <div class="delivery-time-tabs">
+            <div 
+              class="time-tab-item" 
+              :class="{ active: deliveryTimeType === 'asap' }"
+              @click="deliveryTimeType = 'asap'"
+            >
+              <span class="time-tab-text">立即配送</span>
+              <span class="time-tab-desc">预计{{ restaurantInfo.deliveryTime }}分钟送达</span>
             </div>
+            <div 
+              class="time-tab-item" 
+              :class="{ active: deliveryTimeType === 'schedule' }"
+              @click="deliveryTimeType = 'schedule'"
+            >
+              <span class="time-tab-text">预约配送</span>
+              <span class="time-tab-desc">选择配送时间</span>
+            </div>
+          </div>
+          <div v-if="deliveryTimeType === 'schedule'" class="schedule-time-wrapper">
+            <el-select v-model="scheduledTime" placeholder="请选择预约时间" style="width: 100%;" size="large">
+              <el-option-group v-for="(group, index) in scheduleTimeGroups" :key="index" :label="group.label">
+                <el-option 
+                  v-for="time in group.times" 
+                  :key="time.value" 
+                  :label="time.label" 
+                  :value="time.value"
+                />
+              </el-option-group>
+            </el-select>
           </div>
         </div>
 
@@ -564,6 +628,7 @@
               <el-radio :model-value="paymentMethod" value="alipay" class="payment-radio"></el-radio>
             </div>
             <div 
+              v-if="deliveryType === 'pickup'"
               class="payment-item" 
               :class="{ selected: paymentMethod === 'cash' }"
               @click="paymentMethod = 'cash'"
@@ -682,6 +747,8 @@ const selectedDish = ref(null)
 const paymentMethod = ref('wechat')
 const deliveryType = ref('takeout')
 const pickupTime = ref('asap')
+const deliveryTimeType = ref('asap')
+const showAllAddresses = ref(false)
 const orderNumber = ref('')
 const lastOrderAmount = ref(0)
 const packageFee = ref(2)
@@ -693,6 +760,61 @@ const dishContainer = ref(null)
 const categorySections = ref([])
 
 const currentLocation = ref('北京市朝阳区')
+const scheduledTime = ref(null)
+
+const generateScheduleTimes = () => {
+  const now = new Date()
+  const hours = now.getHours()
+  const minutes = now.getMinutes()
+  
+  const todayTimes = []
+  const tomorrowTimes = []
+  
+  let startHour = hours
+  let startMinute = Math.ceil(minutes / 30) * 30
+  
+  if (startMinute >= 60) {
+    startMinute = 0
+    startHour += 1
+  }
+  
+  for (let h = startHour; h <= 22; h++) {
+    const minStart = h === startHour ? startMinute : 0
+    for (let m = minStart; m < 60; m += 30) {
+      const hourStr = String(h).padStart(2, '0')
+      const minStr = String(m).padStart(2, '0')
+      todayTimes.push({
+        label: `${hourStr}:${minStr}`,
+        value: `today-${hourStr}${minStr}`
+      })
+    }
+  }
+  
+  for (let h = 8; h <= 22; h++) {
+    for (let m = 0; m < 60; m += 30) {
+      const hourStr = String(h).padStart(2, '0')
+      const minStr = String(m).padStart(2, '0')
+      tomorrowTimes.push({
+        label: `${hourStr}:${minStr}`,
+        value: `tomorrow-${hourStr}${minStr}`
+      })
+    }
+  }
+  
+  return [
+    { label: '今天', times: todayTimes },
+    { label: '明天', times: tomorrowTimes }
+  ]
+}
+
+const scheduleTimeGroups = computed(() => generateScheduleTimes())
+
+const defaultAddress = computed(() => {
+  if (orderStore.addresses.length === 0) return null
+  const defaultAddr = orderStore.addresses.find(a => a.isDefault)
+  if (defaultAddr) return defaultAddr
+  return orderStore.addresses[0]
+})
 
 const totalAmount = computed(() => {
   let total = cartStore.totalPrice
@@ -2256,11 +2378,115 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  background: #fafafa;
+  padding: 12px;
+  border-radius: 8px;
 }
 
 .time-label {
   font-size: 13px;
   color: #666;
+}
+
+.pickup-time :deep(.el-select) {
+  width: 140px;
+}
+
+.pickup-time :deep(.el-input__wrapper) {
+  background: #fff;
+  border-radius: 8px;
+}
+
+.toggle-address-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  background: #fff;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s;
+  color: #999;
+  font-size: 12px;
+}
+
+.toggle-address-btn:hover {
+  color: #ff6b00;
+  background: #fff5f0;
+}
+
+.toggle-address-btn .rotated {
+  transform: rotate(180deg);
+}
+
+.toggle-address-btn .el-icon {
+  transition: transform 0.3s;
+}
+
+.delivery-time-section {
+  background: #fafafa;
+  border-radius: 12px;
+  padding: 15px;
+}
+
+.delivery-time-tabs {
+  display: flex;
+  gap: 12px;
+}
+
+.time-tab-item {
+  flex: 1;
+  padding: 16px;
+  background: #fff;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s;
+  border: 2px solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.time-tab-item:hover {
+  background: #fff5f0;
+}
+
+.time-tab-item.active {
+  border-color: #ff6b00;
+  background: #fff5f0;
+}
+
+.time-tab-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}
+
+.time-tab-item.active .time-tab-text {
+  color: #ff6b00;
+}
+
+.time-tab-desc {
+  font-size: 11px;
+  color: #999;
+}
+
+.schedule-time-wrapper {
+  margin-top: 15px;
+  padding: 12px;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.schedule-time-wrapper :deep(.el-select) {
+  width: 100%;
+}
+
+.schedule-time-wrapper :deep(.el-input__wrapper) {
+  border-radius: 8px;
+  background: #fafafa;
 }
 
 .order-goods-section {

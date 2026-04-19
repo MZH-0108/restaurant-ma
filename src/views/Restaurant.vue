@@ -1,11 +1,13 @@
 <template>
   <div class="restaurant-container">
     <!-- 顶部定位栏 -->
-    <div class="location-bar" @click="showLocationTip">
-      <el-icon class="location-icon"><Location /></el-icon>
-      <span class="location-text">{{ currentLocation }}</span>
-      <el-icon class="arrow-icon"><ArrowDown /></el-icon>
-      <div class="search-bar" @click.stop>
+    <div class="location-bar">
+      <div class="location-section" @click="showLocationTip">
+        <el-icon class="location-icon"><Location /></el-icon>
+        <span class="location-text">{{ currentLocation }}</span>
+        <el-icon class="arrow-icon"><ArrowDown /></el-icon>
+      </div>
+      <div class="search-bar" @click="showSearchModal">
         <el-icon class="search-icon"><Search /></el-icon>
         <span class="search-placeholder">搜索商品</span>
       </div>
@@ -700,6 +702,65 @@
       </template>
     </el-dialog>
 
+    <!-- 搜索弹窗 -->
+    <div v-if="showSearchDialog" class="search-overlay" @click="hideSearchModal">
+      <div class="search-modal" @click.stop>
+        <div class="search-modal-header">
+          <div class="search-input-wrapper">
+            <el-icon class="search-modal-icon"><Search /></el-icon>
+            <el-input
+              v-model="searchKeyword"
+              placeholder="搜索菜品"
+              size="large"
+              class="search-modal-input"
+              clearable
+              @clear="clearSearch"
+              @input="handleSearch"
+              ref="searchInputRef"
+            />
+            <el-button type="text" @click="hideSearchModal" class="cancel-search-btn">取消</el-button>
+          </div>
+        </div>
+        <div class="search-modal-content">
+          <div v-if="searchKeyword && filteredSearchDishes.length === 0" class="search-empty">
+            <p>没有找到相关菜品</p>
+          </div>
+          <div v-else-if="filteredSearchDishes.length > 0" class="search-results">
+            <div 
+              v-for="dish in filteredSearchDishes" 
+              :key="dish.id" 
+              class="search-result-item"
+              @click="showDishDetail(dish)"
+            >
+              <img :src="dish.image" :alt="dish.name" class="search-dish-img" />
+              <div class="search-dish-info">
+                <span class="search-dish-name">{{ dish.name }}</span>
+                <span class="search-dish-price">¥{{ dish.price }}</span>
+              </div>
+            </div>
+          </div>
+          <div v-else class="search-history">
+            <div class="search-history-header">
+              <span class="search-history-title">热门搜索</span>
+              <el-button type="text" size="small" @click="clearHistory">
+                <el-icon><Delete /></el-icon>
+              </el-button>
+            </div>
+            <div class="search-history-tags">
+              <div 
+                v-for="(tag, index) in hotSearchTags" 
+                :key="index" 
+                class="search-tag"
+                @click="searchKeyword = tag; handleSearch()"
+              >
+                {{ tag }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- 底部导航栏 -->
     <div class="bottom-nav">
       <div class="nav-item active" @click="$router.push('/restaurant')">
@@ -761,6 +822,13 @@ const categorySections = ref([])
 
 const currentLocation = ref('北京市朝阳区')
 const scheduledTime = ref(null)
+
+// 搜索相关
+const showSearchDialog = ref(false)
+const searchKeyword = ref('')
+const searchInputRef = ref(null)
+const hotSearchTags = ref(['宫保鸡丁', '红烧肉', '蛋炒饭', '麻婆豆腐', '水煮鱼'])
+const filteredSearchDishes = ref([])
 
 const generateScheduleTimes = () => {
   const now = new Date()
@@ -1067,6 +1135,65 @@ const handleLogout = () => {
     router.push('/login')
     ElMessage.success('已退出登录')
   }).catch(() => {})
+}
+
+// 显示菜品详情
+const showDishDetail = (dish) => {
+  selectedDish.value = dish
+  showDishDialog.value = true
+  if (showSearchDialog.value) {
+    hideSearchModal()
+  }
+}
+
+// 显示搜索弹窗
+const showSearchModal = () => {
+  showSearchDialog.value = true
+  searchKeyword.value = ''
+  filteredSearchDishes.value = []
+  nextTick(() => {
+    if (searchInputRef.value) {
+      searchInputRef.value.focus()
+    }
+  })
+}
+
+// 隐藏搜索弹窗
+const hideSearchModal = () => {
+  showSearchDialog.value = false
+}
+
+// 处理搜索
+const handleSearch = () => {
+  if (!searchKeyword.value) {
+    filteredSearchDishes.value = []
+    return
+  }
+  
+  const keyword = searchKeyword.value.toLowerCase()
+  const allDishes = []
+  
+  categories.value.forEach(category => {
+    category.dishes.forEach(dish => {
+      if (dish.name.toLowerCase().includes(keyword) || 
+          (dish.description && dish.description.toLowerCase().includes(keyword))) {
+        allDishes.push(dish)
+      }
+    })
+  })
+  
+  filteredSearchDishes.value = allDishes
+}
+
+// 清除搜索
+const clearSearch = () => {
+  searchKeyword.value = ''
+  filteredSearchDishes.value = []
+}
+
+// 清除历史
+const clearHistory = () => {
+  ElMessage.info('搜索历史已清空')
 }
 
 // 显示定位提示
@@ -2177,57 +2304,117 @@ onMounted(() => {
 
 .delivery-type-list {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .delivery-type-item {
+  flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  padding: 12px;
+  justify-content: center;
+  padding: 20px 12px;
   background: #fff;
-  border-radius: 8px;
+  border-radius: 12px;
   cursor: pointer;
   border: 2px solid transparent;
-  transition: all 0.3s;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.delivery-type-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(255, 107, 0, 0.05), rgba(255, 140, 51, 0.05));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.delivery-type-item:hover::before {
+  opacity: 1;
 }
 
 .delivery-type-item.active {
   border-color: #ff6b00;
-  background: #fff5f0;
+  background: linear-gradient(135deg, #fff5f0, #ffffff);
+  box-shadow: 0 4px 20px rgba(255, 107, 0, 0.15);
+  transform: translateY(-2px);
+}
+
+.delivery-type-item.active::before {
+  opacity: 1;
+  background: linear-gradient(135deg, rgba(255, 107, 0, 0.08), rgba(255, 140, 51, 0.03));
+}
+
+.delivery-type-item.active.pickup {
+  border-color: #67c23a;
+  box-shadow: 0 4px 20px rgba(103, 194, 58, 0.15);
+}
+
+.delivery-type-item.active.pickup::before {
+  background: linear-gradient(135deg, rgba(103, 194, 58, 0.08), rgba(133, 206, 97, 0.03));
 }
 
 .type-icon-wrapper {
-  width: 40px;
-  height: 40px;
+  width: 52px;
+  height: 52px;
   background: linear-gradient(135deg, #ff6b00, #ff8c33);
-  border-radius: 10px;
+  border-radius: 14px;
   display: flex;
   justify-content: center;
   align-items: center;
-  margin-right: 12px;
+  margin-bottom: 10px;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(255, 107, 0, 0.3);
+}
+
+.delivery-type-item:hover .type-icon-wrapper {
+  transform: scale(1.08);
+}
+
+.delivery-type-item.active .type-icon-wrapper {
+  transform: scale(1.1);
+  box-shadow: 0 6px 16px rgba(255, 107, 0, 0.4);
 }
 
 .type-icon-wrapper.pickup {
   background: linear-gradient(135deg, #67c23a, #85ce61);
+  box-shadow: 0 4px 12px rgba(103, 194, 58, 0.3);
+}
+
+.delivery-type-item.active .type-icon-wrapper.pickup {
+  box-shadow: 0 6px 16px rgba(103, 194, 58, 0.4);
 }
 
 .type-icon {
-  font-size: 20px;
+  font-size: 24px;
   color: #fff;
 }
 
 .type-info {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 4px;
 }
 
 .type-name {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   color: #333;
+}
+
+.delivery-type-item.active .type-name {
+  color: #ff6b00;
+}
+
+.delivery-type-item.active.pickup .type-name {
+  color: #67c23a;
 }
 
 .type-desc {
@@ -2236,7 +2423,36 @@ onMounted(() => {
 }
 
 .type-radio {
-  margin-left: 10px;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+@media (max-width: 480px) {
+  .delivery-type-list {
+    gap: 8px;
+  }
+  
+  .delivery-type-item {
+    padding: 16px 8px;
+  }
+  
+  .type-icon-wrapper {
+    width: 44px;
+    height: 44px;
+  }
+  
+  .type-icon {
+    font-size: 20px;
+  }
+  
+  .type-name {
+    font-size: 13px;
+  }
+  
+  .type-desc {
+    font-size: 11px;
+  }
 }
 
 .address-section {
@@ -2962,5 +3178,200 @@ onMounted(() => {
   .bottom-nav {
     display: none;
   }
+}
+
+/* 搜索弹窗样式 */
+.search-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 9999;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.search-modal {
+  width: 100%;
+  max-width: 500px;
+  background: #fff;
+  min-height: 100vh;
+  max-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.search-modal-header {
+  padding: 12px 15px;
+  background: #fff;
+  border-bottom: 1px solid #f0f0f0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.search-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.search-modal-icon {
+  position: absolute;
+  left: 25px;
+  font-size: 16px;
+  color: #999;
+  z-index: 1;
+}
+
+.search-modal-input {
+  flex: 1;
+}
+
+.search-modal-input :deep(.el-input__wrapper) {
+  padding-left: 38px;
+  background: #f5f5f5;
+  box-shadow: none;
+  border-radius: 20px;
+}
+
+.cancel-search-btn {
+  font-size: 14px;
+  color: #666;
+  padding: 0;
+  margin-left: 5px;
+}
+
+.search-modal-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 15px;
+}
+
+.search-empty {
+  text-align: center;
+  padding: 60px 20px;
+  color: #999;
+}
+
+.search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.search-result-item {
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  background: #fafafa;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.search-result-item:hover {
+  background: #f0f0f0;
+}
+
+.search-dish-img {
+  width: 70px;
+  height: 70px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.search-dish-info {
+  flex: 1;
+  margin-left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.search-dish-name {
+  font-size: 15px;
+  font-weight: 500;
+  color: #333;
+}
+
+.search-dish-price {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ff6b00;
+}
+
+.search-history {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.search-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.search-history-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}
+
+.search-history-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.search-tag {
+  padding: 6px 14px;
+  background: #f5f5f5;
+  border-radius: 16px;
+  font-size: 13px;
+  color: #666;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.search-tag:hover {
+  background: #fff5f0;
+  color: #ff6b00;
+}
+
+/* 定位栏优化 */
+.location-section {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.location-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 15px;
+  background: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 100;
 }
 </style>

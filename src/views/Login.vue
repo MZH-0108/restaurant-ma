@@ -140,6 +140,102 @@
         <router-link to="/register" class="register-link">立即注册</router-link>
       </div>
     </div>
+
+    <!-- 忘记密码弹窗 -->
+    <div v-if="showForgotDialog" class="forgot-overlay" @click="closeForgotDialog">
+      <div class="forgot-modal" @click.stop>
+        <div class="forgot-header">
+          <h3 class="forgot-title">忘记密码</h3>
+          <el-button type="text" @click="closeForgotDialog" class="close-btn">
+            <el-icon><Close /></el-icon>
+          </el-button>
+        </div>
+        
+        <div class="forgot-content">
+          <el-form
+            ref="forgotFormRef"
+            :model="forgotForm"
+            :rules="forgotRules"
+            class="forgot-form"
+            label-position="top"
+          >
+            <el-form-item label="请输入手机号" prop="phone">
+              <el-input
+                v-model="forgotForm.phone"
+                placeholder="请输入手机号"
+                size="large"
+                prefix-icon="User"
+                maxlength="11"
+              />
+            </el-form-item>
+            
+            <el-form-item label="请输入验证码" prop="code">
+              <div class="code-input-wrapper">
+                <el-input
+                  v-model="forgotForm.code"
+                  placeholder="请输入验证码"
+                  size="large"
+                  prefix-icon="Key"
+                  maxlength="6"
+                  class="code-input"
+                />
+                <el-button
+                  type="primary"
+                  size="large"
+                  class="send-code-btn"
+                  :disabled="forgotCountdown > 0"
+                  @click="sendForgotCode"
+                >
+                  {{ forgotCountdown > 0 ? `${forgotCountdown}s` : '获取验证码' }}
+                </el-button>
+              </div>
+            </el-form-item>
+            
+            <el-form-item label="请设置新密码" prop="newPassword">
+              <el-input
+                v-model="forgotForm.newPassword"
+                type="password"
+                placeholder="请设置新密码（6-20个字符）"
+                size="large"
+                prefix-icon="Lock"
+                show-password
+              />
+            </el-form-item>
+            
+            <el-form-item label="请确认新密码" prop="confirmPassword">
+              <el-input
+                v-model="forgotForm.confirmPassword"
+                type="password"
+                placeholder="请再次输入新密码"
+                size="large"
+                prefix-icon="Lock"
+                show-password
+              />
+            </el-form-item>
+          </el-form>
+          
+          <div class="forgot-tip">
+            <el-icon><InfoFilled /></el-icon>
+            <span>提示：验证码将发送到您的手机号，测试验证码：123456</span>
+          </div>
+        </div>
+        
+        <div class="forgot-footer">
+          <el-button size="large" class="cancel-btn" @click="closeForgotDialog">
+            取消
+          </el-button>
+          <el-button
+            type="primary"
+            size="large"
+            class="confirm-btn"
+            :loading="forgotLoading"
+            @click="submitForgotPassword"
+          >
+            确认重置
+          </el-button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -147,8 +243,8 @@
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { ChatDotRound, Wallet, Service, Key } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import { ChatDotRound, Wallet, Service, Key, Close, InfoFilled, User, Lock } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -159,10 +255,24 @@ const loginType = ref('password')
 const countdown = ref(0)
 let countdownTimer = null
 
+// 忘记密码相关
+const showForgotDialog = ref(false)
+const forgotFormRef = ref(null)
+const forgotLoading = ref(false)
+const forgotCountdown = ref(0)
+let forgotCountdownTimer = null
+
 const loginForm = reactive({
   phone: '',
   password: '',
   code: ''
+})
+
+const forgotForm = reactive({
+  phone: '',
+  code: '',
+  newPassword: '',
+  confirmPassword: ''
 })
 
 const passwordRules = {
@@ -184,6 +294,33 @@ const codeRules = {
   code: [
     { required: true, message: '请输入验证码', trigger: 'blur' },
     { len: 6, message: '验证码为6位数字', trigger: 'blur' }
+  ]
+}
+
+const validateConfirmPassword = (rule, value, callback) => {
+  if (value !== forgotForm.newPassword) {
+    callback(new Error('两次输入的密码不一致'))
+  } else {
+    callback()
+  }
+}
+
+const forgotRules = {
+  phone: [
+    { required: true, message: '请输入手机号', trigger: 'blur' },
+    { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号', trigger: 'blur' }
+  ],
+  code: [
+    { required: true, message: '请输入验证码', trigger: 'blur' },
+    { len: 6, message: '验证码为6位数字', trigger: 'blur' }
+  ],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { min: 6, max: 20, message: '密码长度在 6 到 20 个字符', trigger: 'blur' }
+  ],
+  confirmPassword: [
+    { required: true, message: '请确认新密码', trigger: 'blur' },
+    { validator: validateConfirmPassword, trigger: 'blur' }
   ]
 }
 
@@ -218,14 +355,78 @@ const handleCodeLogin = () => {
 }
 
 const handleForgotPassword = () => {
-  ElMessageBox.prompt('请输入您的手机号，我们将发送重置密码链接到您的手机', '忘记密码', {
-    confirmButtonText: '发送',
-    cancelButtonText: '取消',
-    inputPattern: /^1[3-9]\d{9}$/,
-    inputErrorMessage: '请输入正确的手机号'
-  }).then(({ value }) => {
-    ElMessage.success(`重置密码链接已发送到 ${value}`)
-  }).catch(() => {})
+  showForgotDialog.value = true
+  forgotForm.phone = loginForm.phone
+  forgotForm.code = ''
+  forgotForm.newPassword = ''
+  forgotForm.confirmPassword = ''
+}
+
+const closeForgotDialog = () => {
+  showForgotDialog.value = false
+  if (forgotCountdownTimer) {
+    clearInterval(forgotCountdownTimer)
+    forgotCountdownTimer = null
+  }
+}
+
+const sendForgotCode = () => {
+  if (!forgotForm.phone) {
+    ElMessage.warning('请先输入手机号')
+    return
+  }
+  if (!/^1[3-9]\d{9}$/.test(forgotForm.phone)) {
+    ElMessage.warning('请输入正确的手机号')
+    return
+  }
+  
+  ElMessage.success('验证码已发送：123456')
+  forgotCountdown.value = 60
+  
+  forgotCountdownTimer = setInterval(() => {
+    forgotCountdown.value--
+    if (forgotCountdown.value <= 0) {
+      clearInterval(forgotCountdownTimer)
+      forgotCountdownTimer = null
+    }
+  }, 1000)
+}
+
+const submitForgotPassword = async () => {
+  if (!forgotFormRef.value) return
+  
+  await forgotFormRef.value.validate(async (valid) => {
+    if (valid) {
+      if (forgotForm.code !== '123456') {
+        ElMessage.error('验证码错误，测试验证码：123456')
+        return
+      }
+      
+      forgotLoading.value = true
+      
+      setTimeout(() => {
+        const users = JSON.parse(localStorage.getItem('users') || '[]')
+        const userIndex = users.findIndex(u => 
+          u.phone === forgotForm.phone || u.username === forgotForm.phone
+        )
+        
+        if (userIndex === -1) {
+          forgotLoading.value = false
+          ElMessage.error('未找到该手机号对应的账户')
+          return
+        }
+        
+        users[userIndex].password = forgotForm.newPassword
+        localStorage.setItem('users', JSON.stringify(users))
+        
+        forgotLoading.value = false
+        ElMessage.success('密码重置成功！请使用新密码登录')
+        closeForgotDialog()
+        
+        loginForm.password = forgotForm.newPassword
+      }, 500)
+    }
+  })
 }
 
 const handleOtherLogin = (type) => {
@@ -741,5 +942,212 @@ onUnmounted(() => {
 .register-link:hover {
   color: #e65c00;
   text-decoration: underline;
+}
+
+/* 忘记密码弹窗样式 */
+.forgot-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 9999;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.forgot-modal {
+  width: 100%;
+  max-width: 420px;
+  background: #fff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.forgot-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 20px;
+  border-bottom: 1px solid #f0f0f0;
+  background: linear-gradient(135deg, #fff5f0 0%, #fff 100%);
+}
+
+.forgot-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #333;
+  margin: 0;
+}
+
+.close-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: all 0.3s;
+}
+
+.close-btn:hover {
+  background: #f5f5f5;
+}
+
+.close-btn .el-icon {
+  font-size: 18px;
+  color: #999;
+}
+
+.forgot-content {
+  padding: 20px;
+}
+
+.forgot-form {
+  width: 100%;
+}
+
+.forgot-form :deep(.el-form-item__label) {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.forgot-form :deep(.el-input__wrapper) {
+  border-radius: 10px;
+  padding: 10px 14px;
+  box-shadow: none;
+  border: 1px solid #e0e0e0;
+  transition: all 0.3s;
+}
+
+.forgot-form :deep(.el-input__wrapper:hover) {
+  border-color: #ffb380;
+}
+
+.forgot-form :deep(.el-input__wrapper.is-focus) {
+  border-color: #ff6b00;
+  box-shadow: 0 0 0 3px rgba(255, 107, 0, 0.1);
+}
+
+.forgot-form .code-input-wrapper {
+  display: flex;
+  gap: 12px;
+}
+
+.forgot-form .code-input {
+  flex: 1;
+}
+
+.forgot-form .send-code-btn {
+  min-width: 100px;
+  height: 44px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
+  border: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.forgot-form .send-code-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 15px rgba(255, 107, 0, 0.3);
+}
+
+.forgot-form .send-code-btn:disabled {
+  background: #ddd;
+  color: #999;
+  cursor: not-allowed;
+}
+
+.forgot-tip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+  background: linear-gradient(135deg, #fff9e6, #fff5e6);
+  border-radius: 8px;
+  margin-top: 10px;
+}
+
+.forgot-tip .el-icon {
+  color: #ffb800;
+  font-size: 16px;
+}
+
+.forgot-tip span {
+  font-size: 12px;
+  color: #cc9900;
+}
+
+.forgot-footer {
+  display: flex;
+  gap: 12px;
+  padding: 16px 20px;
+  border-top: 1px solid #f0f0f0;
+  background: #fafafa;
+}
+
+.forgot-footer .cancel-btn {
+  flex: 1;
+  height: 46px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #ddd;
+  font-size: 15px;
+  font-weight: 500;
+  color: #666;
+  transition: all 0.3s;
+}
+
+.forgot-footer .cancel-btn:hover {
+  border-color: #ff6b00;
+  color: #ff6b00;
+}
+
+.forgot-footer .confirm-btn {
+  flex: 1;
+  height: 46px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
+  border: none;
+  font-size: 15px;
+  font-weight: 500;
+  box-shadow: 0 4px 15px rgba(255, 107, 0, 0.3);
+  transition: all 0.3s;
+}
+
+.forgot-footer .confirm-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(255, 107, 0, 0.4);
 }
 </style>

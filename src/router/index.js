@@ -25,6 +25,38 @@ const router = createRouter({
       meta: {
         requiresAuth: true
       }
+    },
+    {
+      path: '/profile',
+      name: 'profile',
+      component: () => import('@/views/Profile.vue'),
+      meta: {
+        requiresAuth: true
+      }
+    },
+    {
+      path: '/orders',
+      name: 'orders',
+      component: () => import('@/views/Orders.vue'),
+      meta: {
+        requiresAuth: true
+      }
+    },
+    {
+      path: '/order-detail/:id',
+      name: 'orderDetail',
+      component: () => import('@/views/OrderDetail.vue'),
+      meta: {
+        requiresAuth: true
+      }
+    },
+    {
+      path: '/addresses',
+      name: 'addresses',
+      component: () => import('@/views/Addresses.vue'),
+      meta: {
+        requiresAuth: true
+      }
     }
   ]
 })

@@ -1,41 +1,100 @@
 <template>
   <div class="restaurant-container">
-    <!-- 顶部导航栏 -->
-    <header class="header">
-      <div class="header-content">
-        <div class="logo">
-          <span class="logo-icon">🍽️</span>
-          <span class="logo-text">点餐系统</span>
-        </div>
-        <div class="user-info">
-          <span class="welcome-text">欢迎，{{ userStore.userInfo?.username }}</span>
-          <el-button type="text" @click="handleLogout">退出登录</el-button>
-        </div>
+    <!-- 顶部定位栏 -->
+    <div class="location-bar" @click="showLocationTip">
+      <el-icon class="location-icon"><Location /></el-icon>
+      <span class="location-text">{{ currentLocation }}</span>
+      <el-icon class="arrow-icon"><ArrowDown /></el-icon>
+      <div class="search-bar" @click.stop>
+        <el-icon class="search-icon"><Search /></el-icon>
+        <span class="search-placeholder">搜索商品</span>
       </div>
-    </header>
+    </div>
 
     <!-- 商家信息区域 -->
     <div class="restaurant-info">
       <div class="restaurant-banner">
+        <div class="banner-img">
+          <div class="banner-overlay"></div>
+        </div>
         <div class="restaurant-detail">
-          <img 
-            :src="restaurantInfo.logo" 
-            :alt="restaurantInfo.name"
-            class="restaurant-logo"
-          />
+          <div class="logo-wrapper">
+            <img 
+              :src="restaurantInfo.logo" 
+              :alt="restaurantInfo.name"
+              class="restaurant-logo"
+            />
+            <div class="brand-badge">品牌</div>
+          </div>
           <div class="restaurant-text">
-            <h1 class="restaurant-name">{{ restaurantInfo.name }}</h1>
-            <div class="restaurant-tags">
-              <el-tag v-for="tag in restaurantInfo.tags" :key="tag" size="small" class="tag">
-                {{ tag }}
-              </el-tag>
+            <h1 class="restaurant-name">
+              {{ restaurantInfo.name }}
+              <el-tag v-if="restaurantInfo.isNew" size="small" type="danger">新店</el-tag>
+            </h1>
+            <div class="rating-bar">
+              <span class="rating">
+                <el-icon><Star /></el-icon>
+                {{ restaurantInfo.rating }}
+              </span>
+              <span class="score-label">商家评分</span>
+              <span class="divider">|</span>
+              <span class="month-sales">月售{{ restaurantInfo.sales }}单</span>
             </div>
-            <div class="restaurant-meta">
-              <span class="rating">⭐ {{ restaurantInfo.rating }}</span>
-              <span class="sales">月售 {{ restaurantInfo.sales }}</span>
-              <span class="delivery">配送约 {{ restaurantInfo.deliveryTime }}分钟</span>
+            <div class="delivery-info">
+              <div class="delivery-item">
+                <span class="delivery-label">配送时间</span>
+                <span class="delivery-value">{{ restaurantInfo.deliveryTime }}分钟</span>
+              </div>
+              <span class="divider">|</span>
+              <div class="delivery-item">
+                <span class="delivery-label">起送</span>
+                <span class="delivery-value">¥{{ restaurantInfo.minDelivery }}</span>
+              </div>
+              <span class="divider">|</span>
+              <div class="delivery-item">
+                <span class="delivery-label">配送费</span>
+                <span class="delivery-value">¥{{ restaurantInfo.deliveryFee }}</span>
+              </div>
+            </div>
+            <div class="promo-tags" v-if="restaurantInfo.promotions.length > 0">
+              <div class="promo-item" v-for="(promo, index) in restaurantInfo.promotions.slice(0, 3)" :key="index">
+                <span class="promo-label" :class="promo.type">{{ promo.label }}</span>
+                <span class="promo-text">{{ promo.text }}</span>
+              </div>
+              <el-button type="text" size="small" class="more-promo" v-if="restaurantInfo.promotions.length > 3">
+                {{ restaurantInfo.promotions.length - 3 }}个优惠
+              </el-button>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 顶部广告条 -->
+    <div class="ad-banner">
+      <div class="ad-content">
+        <el-icon><Ticket /></el-icon>
+        <span class="ad-text">新用户专享：首单立减15元，满30减5</span>
+      </div>
+    </div>
+
+    <!-- 分类Tab栏 -->
+    <div class="category-tabs" ref="tabsContainer">
+      <div class="tabs-wrapper">
+        <div
+          v-for="category in categories"
+          :key="category.id"
+          class="tab-item"
+          :class="{ active: activeCategoryId === category.id }"
+          @click="selectCategory(category.id)"
+        >
+          <span class="tab-text">{{ category.name }}</span>
+          <el-badge 
+            v-if="getCategoryTotalCount(category.id) > 0" 
+            :value="getCategoryTotalCount(category.id)" 
+            class="tab-badge"
+          />
+          <div class="tab-indicator" v-if="activeCategoryId === category.id"></div>
         </div>
       </div>
     </div>
@@ -43,8 +102,8 @@
     <!-- 主要内容区域 -->
     <div class="main-content">
       <div class="content-wrapper">
-        <!-- 左侧分类菜单 -->
-        <div class="category-sidebar">
+        <!-- 左侧分类菜单（仅PC端显示） -->
+        <div class="category-sidebar" v-if="!isMobile">
           <div class="category-list">
             <div
               v-for="category in categories"
@@ -64,48 +123,75 @@
         </div>
 
         <!-- 右侧菜品列表 -->
-        <div class="dish-list-container">
-          <div class="dish-category" v-for="category in categories" :key="category.id">
-            <div class="category-title">{{ category.name }}</div>
-            <div class="dish-list">
+        <div class="dish-list-container" ref="dishContainer">
+          <div 
+            v-for="category in categories" 
+            :key="category.id" 
+            class="dish-category"
+            :data-category-id="category.id"
+            ref="categorySections"
+          >
+            <div class="category-title-bar">
+              <div class="category-title">{{ category.name }}</div>
+              <div class="category-desc" v-if="category.desc">{{ category.desc }}</div>
+            </div>
+            <div class="dish-grid">
               <div
                 v-for="dish in getDishesByCategory(category.id)"
                 :key="dish.id"
-                class="dish-item"
+                class="dish-card"
+                @click="showDishDetail(dish)"
               >
-                <img 
-                  :src="dish.image" 
-                  :alt="dish.name"
-                  class="dish-image"
-                />
-                <div class="dish-info">
+                <div class="dish-img-wrapper">
+                  <img 
+                    :src="dish.image" 
+                    :alt="dish.name"
+                    class="dish-image"
+                  />
+                  <div class="dish-badge" v-if="dish.isHot">
+                    <el-icon><Star /></el-icon>
+                    热销
+                  </div>
+                  <div class="dish-badge new" v-else-if="dish.isNew">
+                    新品
+                  </div>
+                  <div class="dish-tag" v-if="dish.tag">{{ dish.tag }}</div>
+                </div>
+                <div class="dish-info" @click.stop>
                   <h3 class="dish-name">{{ dish.name }}</h3>
                   <p class="dish-description">{{ dish.description }}</p>
                   <div class="dish-sales">月售{{ dish.sales }}</div>
                   <div class="dish-bottom">
-                    <span class="dish-price">
-                      <span class="price-symbol">¥</span>
-                      <span class="price-value">{{ dish.price }}</span>
-                    </span>
+                    <div class="price-wrapper">
+                      <span class="current-price">
+                        <span class="price-symbol">¥</span>
+                        <span class="price-value">{{ dish.price }}</span>
+                      </span>
+                      <span class="original-price" v-if="dish.originalPrice">
+                        ¥{{ dish.originalPrice }}
+                      </span>
+                    </div>
                     <div class="dish-actions">
                       <el-button
                         v-if="getCartItemQuantity(dish.id) > 0"
                         circle
                         size="small"
-                        icon="Minus"
                         class="action-btn minus-btn"
-                        @click="removeFromCart(dish)"
-                      />
+                        @click.stop="removeFromCart(dish)"
+                      >
+                        <el-icon><Minus /></el-icon>
+                      </el-button>
                       <span v-if="getCartItemQuantity(dish.id) > 0" class="quantity">
                         {{ getCartItemQuantity(dish.id) }}
                       </span>
                       <el-button
                         circle
                         size="small"
-                        icon="Plus"
                         class="action-btn plus-btn"
-                        @click="addToCart(dish)"
-                      />
+                        @click.stop="addToCart(dish)"
+                      >
+                        <el-icon><Plus /></el-icon>
+                      </el-button>
                     </div>
                   </div>
                 </div>
@@ -120,7 +206,7 @@
     <div class="cart-bar">
       <div class="cart-wrapper">
         <div class="cart-left" @click="toggleCartPanel">
-          <div class="cart-icon-wrapper">
+          <div class="cart-icon-wrapper" :class="{ 'has-items': cartStore.totalCount > 0 }">
             <el-icon class="cart-icon"><ShoppingCart /></el-icon>
             <el-badge 
               v-if="cartStore.totalCount > 0" 
@@ -128,20 +214,38 @@
               class="cart-badge"
             />
           </div>
-          <div class="cart-price">
-            <span class="price-label">合计</span>
-            <span class="price-value">¥{{ cartStore.totalPrice.toFixed(2) }}</span>
+          <div class="cart-price-wrapper">
+            <div class="cart-price">
+              <span class="price-symbol">¥</span>
+              <span class="price-value">{{ cartStore.totalPrice.toFixed(2) }}</span>
+            </div>
+            <div class="delivery-tip" v-if="cartStore.totalPrice > 0">
+              另需配送费¥{{ restaurantInfo.deliveryFee }}
+            </div>
+            <div class="delivery-tip" v-else>
+              未选购商品
+            </div>
           </div>
         </div>
         <div class="cart-right">
           <el-button
-            type="primary"
             class="checkout-btn"
-            :class="{ disabled: cartStore.totalCount === 0 }"
-            :disabled="cartStore.totalCount === 0"
+            :class="{ 
+              disabled: cartStore.totalPrice < restaurantInfo.minDelivery,
+              'can-checkout': cartStore.totalPrice >= restaurantInfo.minDelivery && cartStore.totalCount > 0
+            }"
+            :disabled="cartStore.totalPrice < restaurantInfo.minDelivery"
             @click="handleCheckout"
           >
-            {{ cartStore.totalCount > 0 ? '去结算' : '¥20起送' }}
+            <template v-if="cartStore.totalCount === 0">
+              ¥{{ restaurantInfo.minDelivery }}起送
+            </template>
+            <template v-else-if="cartStore.totalPrice < restaurantInfo.minDelivery">
+              还差¥{{ (restaurantInfo.minDelivery - cartStore.totalPrice).toFixed(2) }}起送
+            </template>
+            <template v-else>
+              去结算
+            </template>
           </el-button>
         </div>
       </div>
@@ -153,6 +257,7 @@
         <div class="cart-panel-header">
           <span class="cart-panel-title">购物车</span>
           <el-button type="text" class="clear-btn" @click="handleClearCart">
+            <el-icon><Delete /></el-icon>
             清空
           </el-button>
         </div>
@@ -162,6 +267,7 @@
             :key="item.id"
             class="cart-item"
           >
+            <img :src="item.image" :alt="item.name" class="cart-item-img" />
             <div class="cart-item-info">
               <span class="cart-item-name">{{ item.name }}</span>
               <span class="cart-item-price">¥{{ item.price }}</span>
@@ -170,18 +276,20 @@
               <el-button
                 circle
                 size="small"
-                icon="Minus"
                 class="action-btn"
                 @click="removeFromCart(item)"
-              />
+              >
+                <el-icon><Minus /></el-icon>
+              </el-button>
               <span class="quantity">{{ item.quantity }}</span>
               <el-button
                 circle
                 size="small"
-                icon="Plus"
-                class="action-btn"
+                class="action-btn plus"
                 @click="addToCart(item)"
-              />
+              >
+                <el-icon><Plus /></el-icon>
+              </el-button>
             </div>
           </div>
         </div>
@@ -197,88 +305,290 @@
       ></div>
     </transition>
 
+    <!-- 菜品详情弹窗 -->
+    <el-dialog
+      v-model="showDishDialog"
+      :show-close="false"
+      custom-class="dish-detail-dialog"
+      width="90%"
+      :close-on-click-modal="true"
+    >
+      <div class="dish-detail-content" v-if="selectedDish">
+        <div class="detail-img-wrapper">
+          <img :src="selectedDish.image" :alt="selectedDish.name" class="detail-image" />
+          <div class="detail-close" @click="showDishDialog = false">
+            <el-icon><Close /></el-icon>
+          </div>
+          <div class="detail-badges">
+            <div class="badge-item" v-if="selectedDish.isHot">
+              <el-icon><Star /></el-icon>
+              热销
+            </div>
+            <div class="badge-item new" v-else-if="selectedDish.isNew">
+              新品
+            </div>
+          </div>
+        </div>
+        <div class="detail-info">
+          <h2 class="detail-name">{{ selectedDish.name }}</h2>
+          <p class="detail-desc">{{ selectedDish.description }}</p>
+          <div class="detail-meta">
+            <span class="meta-item">月售{{ selectedDish.sales }}</span>
+            <span class="meta-item" v-if="selectedDish.tag">{{ selectedDish.tag }}</span>
+          </div>
+          <div class="detail-price-wrapper">
+            <span class="detail-current-price">
+              <span class="symbol">¥</span>
+              <span class="value">{{ selectedDish.price }}</span>
+            </span>
+            <span class="detail-original-price" v-if="selectedDish.originalPrice">
+              ¥{{ selectedDish.originalPrice }}
+            </span>
+          </div>
+          <div class="detail-action">
+            <div class="action-left">
+              <el-button
+                v-if="getCartItemQuantity(selectedDish.id) > 0"
+                circle
+                size="large"
+                class="detail-action-btn minus"
+                @click="removeFromCart(selectedDish)"
+              >
+                <el-icon><Minus /></el-icon>
+              </el-button>
+              <span v-if="getCartItemQuantity(selectedDish.id) > 0" class="detail-quantity">
+                {{ getCartItemQuantity(selectedDish.id) }}
+              </span>
+              <el-button
+                circle
+                size="large"
+                class="detail-action-btn plus"
+                @click="addToCart(selectedDish)"
+              >
+                <el-icon><Plus /></el-icon>
+              </el-button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </el-dialog>
+
     <!-- 结算弹窗 -->
     <el-dialog
       v-model="showCheckoutDialog"
       title="确认订单"
-      width="500px"
+      width="90%"
       :close-on-click-modal="false"
-      class="checkout-dialog"
+      custom-class="checkout-dialog"
+      :scroll-lock="true"
     >
-      <div class="order-summary">
-        <div class="order-section">
-          <h3 class="section-title">商家信息</h3>
-          <div class="restaurant-info-summary">
-            <img :src="restaurantInfo.logo" class="small-logo" />
-            <span class="restaurant-name">{{ restaurantInfo.name }}</span>
+      <div class="checkout-content">
+        <!-- 配送方式选择 -->
+        <div class="delivery-type-section">
+          <div class="section-header">
+            <span class="section-title">配送方式</span>
           </div>
-        </div>
-        
-        <div class="order-section">
-          <h3 class="section-title">订单详情</h3>
-          <div class="order-items">
-            <div v-for="item in cartStore.cartItems" :key="item.id" class="order-item">
-              <div class="order-item-left">
-                <span class="order-item-name">{{ item.name }}</span>
-                <span class="order-item-quantity">x{{ item.quantity }}</span>
+          <div class="delivery-type-list">
+            <div 
+              class="delivery-type-item" 
+              :class="{ active: deliveryType === 'takeout' }"
+              @click="deliveryType = 'takeout'"
+            >
+              <div class="type-icon-wrapper">
+                <el-icon class="type-icon"><Van /></el-icon>
               </div>
-              <span class="order-item-price">¥{{ (item.price * item.quantity).toFixed(2) }}</span>
+              <div class="type-info">
+                <span class="type-name">外卖配送</span>
+                <span class="type-desc">预计{{ restaurantInfo.deliveryTime }}分钟送达</span>
+              </div>
+              <el-radio :model-value="deliveryType" value="takeout" class="type-radio"></el-radio>
+            </div>
+            <div 
+              class="delivery-type-item" 
+              :class="{ active: deliveryType === 'pickup' }"
+              @click="deliveryType = 'pickup'"
+            >
+              <div class="type-icon-wrapper pickup">
+                <el-icon class="type-icon"><Shop /></el-icon>
+              </div>
+              <div class="type-info">
+                <span class="type-name">到店自取</span>
+                <span class="type-desc">预计15分钟后可取</span>
+              </div>
+              <el-radio :model-value="deliveryType" value="pickup" class="type-radio"></el-radio>
             </div>
           </div>
         </div>
-        
-        <div class="order-section">
-          <h3 class="section-title">配送信息</h3>
-          <div class="delivery-info">
-            <el-form :model="deliveryForm" label-width="80px">
-              <el-form-item label="收货人">
-                <el-input v-model="deliveryForm.name" placeholder="请输入收货人姓名" />
-              </el-form-item>
-              <el-form-item label="联系电话">
-                <el-input v-model="deliveryForm.phone" placeholder="请输入联系电话" />
-              </el-form-item>
-              <el-form-item label="收货地址">
-                <el-input
-                  v-model="deliveryForm.address"
-                  type="textarea"
-                  :rows="2"
-                  placeholder="请输入详细收货地址"
-                />
-              </el-form-item>
-            </el-form>
+
+        <!-- 收货地址（仅外卖配送显示） -->
+        <div class="address-section" v-if="deliveryType === 'takeout'">
+          <div class="section-header">
+            <span class="section-title">收货地址</span>
+            <el-button type="text" size="small" class="manage-btn" @click="goToAddresses">
+              管理
+            </el-button>
+          </div>
+          <div class="address-list">
+            <div 
+              v-if="orderStore.addresses.length === 0" 
+              class="add-address-card"
+              @click="goToAddresses"
+            >
+              <el-icon class="add-icon"><Plus /></el-icon>
+              <span class="add-text">添加收货地址</span>
+            </div>
+            <div
+              v-else
+              v-for="address in orderStore.addresses"
+              :key="address.id"
+              class="address-item"
+              :class="{ selected: selectedAddressId === address.id }"
+              @click="selectAddress(address.id)"
+            >
+              <div class="address-content">
+                <div class="address-header">
+                  <span class="address-name">{{ address.name }}</span>
+                  <span class="address-phone">{{ address.phone }}</span>
+                  <el-tag v-if="address.isDefault" size="small" type="danger">默认</el-tag>
+                  <el-tag v-if="address.tag" size="small">{{ address.tag }}</el-tag>
+                </div>
+                <div class="address-detail">
+                  {{ address.province }}{{ address.city }}{{ address.district }}{{ address.detail }}
+                </div>
+              </div>
+              <el-radio :model-value="selectedAddressId" :value="address.id" class="address-radio"></el-radio>
+            </div>
           </div>
         </div>
-        
-        <div class="order-section">
-          <h3 class="section-title">支付方式</h3>
-          <el-radio-group v-model="paymentMethod" class="payment-options">
-            <el-radio label="wechat">微信支付</el-radio>
-            <el-radio label="alipay">支付宝</el-radio>
-            <el-radio label="cash">货到付款</el-radio>
-          </el-radio-group>
+
+        <!-- 取餐地址（仅到店自取显示） -->
+        <div class="pickup-section" v-else>
+          <div class="section-header">
+            <span class="section-title">取餐地址</span>
+          </div>
+          <div class="pickup-info-card">
+            <div class="pickup-location">
+              <el-icon class="location-icon"><Location /></el-icon>
+              <div class="location-detail">
+                <span class="shop-name">{{ restaurantInfo.name }}</span>
+                <span class="shop-address">北京市朝阳区xxx街道xxx号</span>
+              </div>
+            </div>
+            <div class="pickup-time">
+              <span class="time-label">取餐时间</span>
+              <el-select v-model="pickupTime" placeholder="请选择取餐时间" size="small">
+                <el-option label="尽快取餐" value="asap" />
+                <el-option label="15分钟后" value="15min" />
+                <el-option label="30分钟后" value="30min" />
+                <el-option label="1小时后" value="1hour" />
+              </el-select>
+            </div>
+          </div>
         </div>
-        
-        <div class="order-total">
-          <div class="total-row">
-            <span class="total-label">商品小计</span>
-            <span class="total-value">¥{{ cartStore.totalPrice.toFixed(2) }}</span>
+
+        <!-- 订单商品 -->
+        <div class="order-goods-section">
+          <div class="section-header">
+            <span class="section-title">订单商品</span>
           </div>
-          <div class="total-row">
-            <span class="total-label">配送费</span>
-            <span class="total-value">¥{{ deliveryFee.toFixed(2) }}</span>
+          <div class="goods-list">
+            <div v-for="item in cartStore.cartItems" :key="item.id" class="goods-item">
+              <img :src="item.image" :alt="item.name" class="goods-img" />
+              <div class="goods-info">
+                <span class="goods-name">{{ item.name }}</span>
+                <span class="goods-price">¥{{ item.price }}</span>
+              </div>
+              <div class="goods-right">
+                <span class="goods-quantity">x{{ item.quantity }}</span>
+                <span class="goods-subtotal">¥{{ (item.price * item.quantity).toFixed(2) }}</span>
+              </div>
+            </div>
           </div>
-          <div class="total-row grand-total">
-            <span class="total-label">合计</span>
-            <span class="total-value grand-value">¥{{ (cartStore.totalPrice + deliveryFee).toFixed(2) }}</span>
+        </div>
+
+        <!-- 费用明细 -->
+        <div class="fee-section">
+          <div class="section-header">
+            <span class="section-title">费用明细</span>
+          </div>
+          <div class="fee-list">
+            <div class="fee-row">
+              <span class="fee-label">商品小计</span>
+              <span class="fee-value">¥{{ cartStore.totalPrice.toFixed(2) }}</span>
+            </div>
+            <div class="fee-row" v-if="deliveryType === 'takeout'">
+              <span class="fee-label">配送费</span>
+              <span class="fee-value">¥{{ restaurantInfo.deliveryFee.toFixed(2) }}</span>
+            </div>
+            <div class="fee-row" v-if="packageFee > 0">
+              <span class="fee-label">打包费</span>
+              <span class="fee-value">¥{{ packageFee.toFixed(2) }}</span>
+            </div>
+            <div class="fee-row discount" v-if="discount > 0">
+              <span class="fee-label">优惠券</span>
+              <span class="fee-value">-¥{{ discount.toFixed(2) }}</span>
+            </div>
+            <div class="fee-row total">
+              <span class="fee-label">实付金额</span>
+              <span class="fee-value total-value">¥{{ totalAmount.toFixed(2) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 支付方式 -->
+        <div class="payment-section">
+          <div class="section-header">
+            <span class="section-title">支付方式</span>
+          </div>
+          <div class="payment-list">
+            <div 
+              class="payment-item" 
+              :class="{ selected: paymentMethod === 'wechat' }"
+              @click="paymentMethod = 'wechat'"
+            >
+              <div class="payment-icon wechat">
+                <el-icon><ChatDotRound /></el-icon>
+              </div>
+              <span class="payment-name">微信支付</span>
+              <el-radio :model-value="paymentMethod" value="wechat" class="payment-radio"></el-radio>
+            </div>
+            <div 
+              class="payment-item" 
+              :class="{ selected: paymentMethod === 'alipay' }"
+              @click="paymentMethod = 'alipay'"
+            >
+              <div class="payment-icon alipay">
+                <el-icon><Wallet /></el-icon>
+              </div>
+              <span class="payment-name">支付宝</span>
+              <el-radio :model-value="paymentMethod" value="alipay" class="payment-radio"></el-radio>
+            </div>
+            <div 
+              class="payment-item" 
+              :class="{ selected: paymentMethod === 'cash' }"
+              @click="paymentMethod = 'cash'"
+            >
+              <div class="payment-icon cash">
+                <el-icon><Money /></el-icon>
+              </div>
+              <span class="payment-name">到店支付</span>
+              <el-radio :model-value="paymentMethod" value="cash" class="payment-radio"></el-radio>
+            </div>
           </div>
         </div>
       </div>
       
       <template #footer>
         <div class="dialog-footer">
-          <el-button @click="showCheckoutDialog = false">取消</el-button>
-          <el-button type="primary" @click="handleConfirmOrder" :loading="submitting">
-            确认支付
+          <div class="footer-price">
+            <span class="footer-label">合计</span>
+            <span class="footer-value">¥{{ totalAmount.toFixed(2) }}</span>
+          </div>
+          <el-button @click="showCheckoutDialog = false" class="cancel-btn">
+            取消
+          </el-button>
+          <el-button type="primary" @click="handleSubmitOrder" :loading="submitting" class="submit-btn">
+            提交订单
           </el-button>
         </div>
       </template>
@@ -287,115 +597,178 @@
     <!-- 订单成功提示弹窗 -->
     <el-dialog
       v-model="showSuccessDialog"
-      title="下单成功"
-      width="400px"
+      :show-close="false"
+      custom-class="success-dialog"
+      width="90%"
       :close-on-click-modal="false"
-      class="success-dialog"
     >
       <div class="success-content">
-        <div class="success-icon">
-          <el-icon :size="60" color="#67c23a"><CircleCheck /></el-icon>
+        <div class="success-icon-wrapper">
+          <el-icon :size="60" color="#67c23a" class="success-icon"><CircleCheck /></el-icon>
         </div>
-        <h2 class="success-title">订单提交成功！</h2>
-        <p class="success-text">感谢您的订单，商家正在为您准备美食</p>
-        <p class="order-number">订单号：{{ orderNumber }}</p>
+        <h2 class="success-title">下单成功！</h2>
+        <p class="success-text">感谢您的订单，我们会尽快为您处理</p>
+        <div class="order-info-card">
+          <div class="info-row">
+            <span class="info-label">订单编号</span>
+            <span class="info-value">{{ orderNumber }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">订单金额</span>
+            <span class="info-value price">¥{{ lastOrderAmount.toFixed(2) }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">支付方式</span>
+            <span class="info-value">{{ getPaymentMethodText(paymentMethod) }}</span>
+          </div>
+        </div>
       </div>
       <template #footer>
-        <div class="dialog-footer">
-          <el-button type="primary" @click="handleSuccessClose">
-            我知道了
+        <div class="success-footer">
+          <el-button @click="viewOrders" class="view-btn">
+            查看订单
+          </el-button>
+          <el-button type="primary" @click="continueShopping" class="continue-btn">
+            继续购物
           </el-button>
         </div>
       </template>
     </el-dialog>
+
+    <!-- 底部导航栏 -->
+    <div class="bottom-nav">
+      <div class="nav-item active" @click="$router.push('/restaurant')">
+        <el-icon class="nav-icon"><HomeFilled /></el-icon>
+        <span class="nav-text">首页</span>
+      </div>
+      <div class="nav-item" @click="$router.push('/orders')">
+        <el-icon class="nav-icon"><Document /></el-icon>
+        <span class="nav-text">订单</span>
+      </div>
+      <div class="nav-item" @click="$router.push('/profile')">
+        <el-icon class="nav-icon"><UserFilled /></el-icon>
+        <span class="nav-text">我的</span>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useCartStore } from '@/stores/cart'
+import { useOrderStore } from '@/stores/order'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ShoppingCart, CircleCheck } from '@element-plus/icons-vue'
+import {
+  ShoppingCart, CircleCheck, Location, ArrowDown, Search, Star,
+  Ticket, Minus, Plus, Delete, Close, Van, Shop,
+  ChatDotRound, Wallet, Money, HomeFilled, Document, UserFilled
+} from '@element-plus/icons-vue'
 
 const router = useRouter()
 const userStore = useUserStore()
 const cartStore = useCartStore()
+const orderStore = useOrderStore()
 
+const isMobile = ref(window.innerWidth < 768)
 const activeCategoryId = ref(1)
 const showCartPanel = ref(false)
 const showCheckoutDialog = ref(false)
 const showSuccessDialog = ref(false)
+const showDishDialog = ref(false)
 const submitting = ref(false)
+const selectedDish = ref(null)
 const paymentMethod = ref('wechat')
+const deliveryType = ref('takeout')
+const pickupTime = ref('asap')
 const orderNumber = ref('')
-const deliveryFee = ref(5.0)
+const lastOrderAmount = ref(0)
+const packageFee = ref(2)
+const discount = ref(0)
+const selectedAddressId = ref(null)
 
-const deliveryForm = reactive({
-  name: '',
-  phone: '',
-  address: ''
+const tabsContainer = ref(null)
+const dishContainer = ref(null)
+const categorySections = ref([])
+
+const currentLocation = ref('北京市朝阳区')
+
+const totalAmount = computed(() => {
+  let total = cartStore.totalPrice
+  if (deliveryType.value === 'takeout') {
+    total += restaurantInfo.value.deliveryFee
+  }
+  total += packageFee.value
+  total -= discount.value
+  return Math.max(total, 0)
 })
 
 // 商家信息
 const restaurantInfo = ref({
   name: '美味中餐厅',
-  logo: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20restaurant%20logo%20with%20red%20and%20gold%20colors%20showing%20traditional%20Chinese%20food%20style&image_size=square',
+  logo: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20restaurant%20logo%20red%20gold%20traditional%20food%20style%20professional%20design&image_size=square',
   rating: 4.8,
   sales: 2856,
   deliveryTime: 35,
-  tags: ['品质商家', '满减优惠', '新商家'],
-  description: '正宗中华美食，精选优质食材，用心烹饪每一道菜品'
+  minDelivery: 20,
+  deliveryFee: 5,
+  isNew: true,
+  promotions: [
+    { type: 'new', label: '新', text: '新用户立减15元' },
+    { type: 'full', label: '满', text: '满30减5' },
+    { type: 'full', label: '满', text: '满50减10' },
+    { type: 'discount', label: '折', text: '部分商品8折' }
+  ]
 })
 
 // 菜品分类
 const categories = ref([
-  { id: 1, name: '热销推荐' },
-  { id: 2, name: '主食' },
-  { id: 3, name: '热菜' },
-  { id: 4, name: '凉菜' },
-  { id: 5, name: '汤品' },
-  { id: 6, name: '饮品' },
-  { id: 7, name: '甜点' }
+  { id: 1, name: '热销推荐', desc: '大家都在点' },
+  { id: 2, name: '主食', desc: '精选优质食材' },
+  { id: 3, name: '热菜', desc: '大厨精心烹制' },
+  { id: 4, name: '凉菜', desc: '清爽开胃' },
+  { id: 5, name: '汤品', desc: '营养美味' },
+  { id: 6, name: '饮品', desc: '冰爽解渴' },
+  { id: 7, name: '甜点', desc: '甜蜜时光' }
 ])
 
 // 菜品数据
 const dishes = ref([
   // 热销推荐
-  { id: 1, categoryId: 1, name: '宫保鸡丁', price: 28, sales: 1256, description: '经典川菜，鸡肉嫩滑，花生酥脆', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Kung%20Pao%20Chicken%20dish%20with%20chicken%20peanuts%20chili%20in%20white%20plate&image_size=square' },
-  { id: 2, categoryId: 1, name: '红烧肉', price: 38, sales: 892, description: '肥而不腻，入口即化，经典家常菜', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Braised%20Pork%20Belly%20with%20soy%20sauce%20caramelized%20in%20ceramic%20bowl&image_size=square' },
-  { id: 3, categoryId: 1, name: '蛋炒饭', price: 12, sales: 2341, description: '粒粒分明，香气四溢', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20egg%20fried%20rice%20with%20green%20onions%20in%20white%20bowl&image_size=square' },
+  { id: 1, categoryId: 1, name: '宫保鸡丁', price: 28, originalPrice: 35, sales: 1256, description: '经典川菜，精选鸡胸肉，搭配花生米、干辣椒，鸡肉嫩滑，花生酥脆，麻辣鲜香', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Kung%20Pao%20Chicken%20dish%20professional%20food%20photography%20chicken%20peanuts%20chili%20in%20white%20ceramic%20plate&image_size=square', isHot: true, tag: '招牌' },
+  { id: 2, categoryId: 1, name: '红烧肉', price: 38, originalPrice: 48, sales: 892, description: '精选五花肉，采用传统工艺，肥而不腻，入口即化，经典家常菜', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Braised%20Pork%20Belly%20professional%20food%20photography%20caramelized%20glaze%20in%20ceramic%20bowl%20gourmet%20presentation&image_size=square', isHot: true, tag: '必点' },
+  { id: 3, categoryId: 1, name: '蛋炒饭', price: 12, sales: 2341, description: '粒粒分明，香气四溢，采用优质东北大米，搭配新鲜鸡蛋', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20egg%20fried%20rice%20professional%20food%20photography%20golden%20rice%20with%20green%20onions%20in%20white%20bowl&image_size=square', isHot: true },
   
   // 主食
-  { id: 4, categoryId: 2, name: '白米饭', price: 2, sales: 5678, description: '优质东北大米，香软可口', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=bowl%20of%20white%20steamed%20rice%20simple%20clean%20presentation&image_size=square' },
-  { id: 5, categoryId: 2, name: '扬州炒饭', price: 18, sales: 1567, description: '配料丰富，色香味俱全', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Yangzhou%20fried%20rice%20with%20shrimp%20ham%20eggs%20vegetables%20in%20white%20plate&image_size=square' },
-  { id: 6, categoryId: 2, name: '牛肉拉面', price: 22, sales: 1234, description: '手工拉面，汤鲜面劲', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Lanzhou%20beef%20noodle%20soup%20with%20sliced%20beef%20cilantro%20in%20bowl&image_size=square' },
+  { id: 4, categoryId: 2, name: '白米饭', price: 2, sales: 5678, description: '优质东北大米，香软可口', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=bowl%20of%20white%20steamed%20rice%20professional%20food%20photography%20simple%20clean%20presentation&image_size=square' },
+  { id: 5, categoryId: 2, name: '扬州炒饭', price: 18, sales: 1567, description: '配料丰富，色香味俱全，虾仁、火腿、鸡蛋、蔬菜', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Yangzhou%20fried%20rice%20professional%20food%20photography%20shrimp%20ham%20eggs%20vegetables%20in%20white%20plate%20gourmet&image_size=square', isNew: true },
+  { id: 6, categoryId: 2, name: '牛肉拉面', price: 22, sales: 1234, description: '手工拉面，汤鲜面劲，大块牛肉', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Lanzhou%20beef%20noodle%20soup%20professional%20food%20photography%20sliced%20beef%20cilantro%20in%20bowl%20gourmet&image_size=square' },
   
   // 热菜
-  { id: 7, categoryId: 3, name: '麻婆豆腐', price: 22, sales: 987, description: '麻辣鲜香，嫩而不碎', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Mapo%20Tofu%20Sichuan%20style%20spicy%20minced%20meat%20tofu%20in%20white%20bowl&image_size=square' },
-  { id: 8, categoryId: 3, name: '糖醋里脊', price: 32, sales: 765, description: '外酥里嫩，酸甜可口', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Sweet%20and%20Sour%20Pork%20Tenderloin%20with%20red%20sauce%20in%20white%20plate&image_size=square' },
-  { id: 9, categoryId: 3, name: '水煮鱼', price: 48, sales: 543, description: '鱼肉鲜嫩，麻辣过瘾', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Sichuan%20Shui%20Zhu%20Yu%20fish%20fillet%20in%20hot%20chili%20oil%20soup%20with%20sichuan%20peppercorn&image_size=square' },
+  { id: 7, categoryId: 3, name: '麻婆豆腐', price: 22, sales: 987, description: '麻辣鲜香，嫩而不碎，正宗川味', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Mapo%20Tofu%20Sichuan%20style%20professional%20food%20photography%20spicy%20minced%20meat%20tofu%20in%20white%20bowl&image_size=square', isHot: true },
+  { id: 8, categoryId: 3, name: '糖醋里脊', price: 32, originalPrice: 38, sales: 765, description: '外酥里嫩，酸甜可口，经典鲁菜', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Sweet%20and%20Sour%20Pork%20Tenderloin%20professional%20food%20photography%20red%20sauce%20in%20white%20plate%20gourmet&image_size=square', tag: '特价' },
+  { id: 9, categoryId: 3, name: '水煮鱼', price: 48, sales: 543, description: '鱼肉鲜嫩，麻辣过瘾，精选草鱼', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Sichuan%20Shui%20Zhu%20Yu%20fish%20fillet%20professional%20food%20photography%20hot%20chili%20oil%20soup%20gourmet&image_size=square' },
   
   // 凉菜
-  { id: 10, categoryId: 4, name: '凉拌黄瓜', price: 12, sales: 654, description: '清爽开胃，下酒好菜', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20cold%20cucumber%20salad%20with%20garlic%20vinegar%20sauce%20in%20white%20bowl&image_size=square' },
-  { id: 11, categoryId: 4, name: '拍黄瓜', price: 10, sales: 876, description: '蒜香浓郁，酸辣爽口', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20smashed%20cucumber%20salad%20with%20chili%20garlic%20sauce%20in%20white%20plate&image_size=square' },
-  { id: 12, categoryId: 4, name: '凉拌木耳', price: 15, sales: 432, description: '营养丰富，口感爽脆', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20cold%20wood%20ear%20mushroom%20salad%20with%20cilantro%20garlic%20sauce%20in%20white%20bowl&image_size=square' },
+  { id: 10, categoryId: 4, name: '凉拌黄瓜', price: 12, sales: 654, description: '清爽开胃，下酒好菜，蒜香浓郁', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20cold%20cucumber%20salad%20professional%20food%20photography%20garlic%20vinegar%20sauce%20in%20white%20bowl&image_size=square' },
+  { id: 11, categoryId: 4, name: '拍黄瓜', price: 10, sales: 876, description: '蒜香浓郁，酸辣爽口，开胃小菜', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20smashed%20cucumber%20salad%20professional%20food%20photography%20chili%20garlic%20sauce%20in%20white%20plate&image_size=square' },
+  { id: 12, categoryId: 4, name: '凉拌木耳', price: 15, sales: 432, description: '营养丰富，口感爽脆，酸辣适中', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20cold%20wood%20ear%20mushroom%20salad%20professional%20food%20photography%20cilantro%20garlic%20sauce%20in%20white%20bowl&image_size=square' },
   
   // 汤品
-  { id: 13, categoryId: 5, name: '紫菜蛋花汤', price: 8, sales: 1234, description: '营养美味，清淡可口', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20seaweed%20egg%20drop%20soup%20in%20white%20ceramic%20soup%20bowl&image_size=square' },
-  { id: 14, categoryId: 5, name: '番茄鸡蛋汤', price: 10, sales: 987, description: '酸甜开胃，家常美味', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20tomato%20egg%20soup%20with%20fresh%20tomatoes%20eggs%20in%20white%20bowl&image_size=square' },
-  { id: 15, categoryId: 5, name: '酸辣汤', price: 12, sales: 654, description: '酸辣开胃，暖身暖胃', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20hot%20and%20sour%20soup%20with%20tofu%20mushroom%20egg%20in%20white%20bowl&image_size=square' },
+  { id: 13, categoryId: 5, name: '紫菜蛋花汤', price: 8, sales: 1234, description: '营养美味，清淡可口，家常靓汤', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20seaweed%20egg%20drop%20soup%20professional%20food%20photography%20in%20white%20ceramic%20soup%20bowl&image_size=square' },
+  { id: 14, categoryId: 5, name: '番茄鸡蛋汤', price: 10, sales: 987, description: '酸甜开胃，家常美味，营养丰富', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20tomato%20egg%20soup%20professional%20food%20photography%20fresh%20tomatoes%20eggs%20in%20white%20bowl&image_size=square' },
+  { id: 15, categoryId: 5, name: '酸辣汤', price: 12, sales: 654, description: '酸辣开胃，暖身暖胃，配料丰富', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20hot%20and%20sour%20soup%20professional%20food%20photography%20tofu%20mushroom%20egg%20in%20white%20bowl&image_size=square' },
   
   // 饮品
-  { id: 16, categoryId: 6, name: '可乐', price: 5, sales: 2345, description: '冰爽可乐', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=coca%20cola%20glass%20with%20ice%20cubes%20simple%20clean%20background&image_size=square' },
-  { id: 17, categoryId: 6, name: '雪碧', price: 5, sales: 1876, description: '清新柠檬味', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=sprite%20glass%20with%20ice%20cubes%20lemon%20slice%20simple%20clean%20background&image_size=square' },
-  { id: 18, categoryId: 6, name: '鲜榨橙汁', price: 12, sales: 987, description: '新鲜橙子现榨', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=fresh%20orange%20juice%20in%20glass%20with%20orange%20slice%20and%20ice&image_size=square' },
+  { id: 16, categoryId: 6, name: '可乐', price: 5, sales: 2345, description: '冰爽可乐，经典口味', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=coca%20cola%20glass%20with%20ice%20cubes%20professional%20product%20photography%20simple%20clean%20background&image_size=square' },
+  { id: 17, categoryId: 6, name: '雪碧', price: 5, sales: 1876, description: '清新柠檬味，冰爽解渴', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=sprite%20glass%20with%20ice%20cubes%20lemon%20slice%20professional%20product%20photography&image_size=square' },
+  { id: 18, categoryId: 6, name: '鲜榨橙汁', price: 12, sales: 987, description: '新鲜橙子现榨，维C满满', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=fresh%20orange%20juice%20in%20glass%20with%20orange%20slice%20and%20ice%20professional%20food%20photography&image_size=square' },
   
   // 甜点
-  { id: 19, categoryId: 7, name: '芒果布丁', price: 15, sales: 765, description: '香甜可口，入口即化', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=mango%20pudding%20in%20small%20glass%20cup%20topped%20with%20fresh%20mango%20slice&image_size=square' },
-  { id: 20, categoryId: 7, name: '双皮奶', price: 12, sales: 543, description: '奶香浓郁，口感细腻', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20double%20skin%20milk%20pudding%20in%20white%20bowl%20smooth%20creamy&image_size=square' },
-  { id: 21, categoryId: 7, name: '杨枝甘露', price: 18, sales: 321, description: '经典港式甜品', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Hong%20Kong%20style%20mango%20pomelo%20sago%20dessert%20in%20glass%20bowl&image_size=square' }
+  { id: 19, categoryId: 7, name: '芒果布丁', price: 15, sales: 765, description: '香甜可口，入口即化，新鲜芒果', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=mango%20pudding%20in%20small%20glass%20cup%20topped%20with%20fresh%20mango%20slice%20professional%20food%20photography&image_size=square' },
+  { id: 20, categoryId: 7, name: '双皮奶', price: 12, sales: 543, description: '奶香浓郁，口感细腻，经典港式', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20double%20skin%20milk%20pudding%20in%20white%20bowl%20smooth%20creamy%20professional%20food%20photography&image_size=square' },
+  { id: 21, categoryId: 7, name: '杨枝甘露', price: 18, sales: 321, description: '经典港式甜品，芒果、西柚、西米', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Hong%20Kong%20style%20mango%20pomelo%20sago%20dessert%20in%20glass%20bowl%20professional%20food%20photography&image_size=square' }
 ])
 
 // 根据分类ID获取菜品
@@ -421,6 +794,21 @@ const getCartItemQuantity = (dishId) => {
 // 选择分类
 const selectCategory = (categoryId) => {
   activeCategoryId.value = categoryId
+  // 滚动到对应分类
+  if (categorySections.value && categorySections.value.length > 0) {
+    const section = categorySections.value.find((el, index) => {
+      return categories.value[index].id === categoryId
+    })
+    if (section && dishContainer.value) {
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+}
+
+// 显示菜品详情
+const showDishDetail = (dish) => {
+  selectedDish.value = dish
+  showDishDialog.value = true
 }
 
 // 添加到购物车
@@ -455,16 +843,40 @@ const handleClearCart = () => {
 
 // 结算
 const handleCheckout = () => {
-  if (cartStore.totalCount > 0) {
+  if (cartStore.totalCount > 0 && cartStore.totalPrice >= restaurantInfo.value.minDelivery) {
     showCartPanel.value = false
+    // 初始化选中地址
+    const defaultAddress = orderStore.getDefaultAddress()
+    selectedAddressId.value = defaultAddress ? defaultAddress.id : null
     showCheckoutDialog.value = true
   }
 }
 
-// 确认订单
-const handleConfirmOrder = () => {
-  if (!deliveryForm.name || !deliveryForm.phone || !deliveryForm.address) {
-    ElMessage.warning('请填写完整的配送信息')
+// 选择地址
+const selectAddress = (addressId) => {
+  selectedAddressId.value = addressId
+}
+
+// 跳转到地址管理
+const goToAddresses = () => {
+  router.push('/addresses')
+}
+
+// 获取支付方式文本
+const getPaymentMethodText = (method) => {
+  const map = {
+    wechat: '微信支付',
+    alipay: '支付宝',
+    cash: '到店支付'
+  }
+  return map[method] || method
+}
+
+// 提交订单
+const handleSubmitOrder = () => {
+  // 验证
+  if (deliveryType.value === 'takeout' && !selectedAddressId.value && orderStore.addresses.length > 0) {
+    ElMessage.warning('请选择收货地址')
     return
   }
   
@@ -477,6 +889,29 @@ const handleConfirmOrder = () => {
     // 生成订单号
     const timestamp = Date.now().toString()
     orderNumber.value = 'ORD' + timestamp.slice(-10)
+    lastOrderAmount.value = totalAmount.value
+    
+    // 获取选中的地址
+    const selectedAddress = orderStore.addresses.find(a => a.id === selectedAddressId.value)
+    
+    // 创建订单
+    orderStore.createOrder({
+      id: orderNumber.value,
+      restaurantName: restaurantInfo.value.name,
+      restaurantLogo: restaurantInfo.value.logo,
+      items: [...cartStore.cartItems],
+      totalAmount: totalAmount.value,
+      subtotal: cartStore.totalPrice,
+      deliveryFee: deliveryType.value === 'takeout' ? restaurantInfo.value.deliveryFee : 0,
+      packageFee: packageFee.value,
+      discount: discount.value,
+      deliveryType: deliveryType.value,
+      address: selectedAddress,
+      paymentMethod: paymentMethod.value,
+      pickupTime: deliveryType.value === 'pickup' ? pickupTime.value : null,
+      createTime: new Date().toISOString(),
+      status: 'paid'
+    })
     
     // 清空购物车
     cartStore.clearCart()
@@ -487,13 +922,15 @@ const handleConfirmOrder = () => {
   }, 1000)
 }
 
-// 成功弹窗关闭
-const handleSuccessClose = () => {
+// 查看订单
+const viewOrders = () => {
   showSuccessDialog.value = false
-  // 重置配送信息
-  deliveryForm.name = ''
-  deliveryForm.phone = ''
-  deliveryForm.address = ''
+  router.push('/orders')
+}
+
+// 继续购物
+const continueShopping = () => {
+  showSuccessDialog.value = false
 }
 
 // 退出登录
@@ -510,9 +947,22 @@ const handleLogout = () => {
   }).catch(() => {})
 }
 
+// 显示定位提示
+const showLocationTip = () => {
+  ElMessage.info('定位功能开发中')
+}
+
+// 窗口大小变化监听
+const handleResize = () => {
+  isMobile.value = window.innerWidth < 768
+}
+
+window.addEventListener('resize', handleResize)
+
 // 检查登录状态
 onMounted(() => {
   userStore.checkLoginStatus()
+  orderStore.loadAddresses()
 })
 </script>
 
@@ -520,79 +970,125 @@ onMounted(() => {
 .restaurant-container {
   min-height: 100vh;
   background-color: #f5f5f5;
-  padding-bottom: 70px;
+  padding-bottom: 130px;
   position: relative;
 }
 
-/* 顶部导航 */
-.header {
-  background-color: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+/* 定位栏 */
+.location-bar {
+  display: flex;
+  align-items: center;
+  padding: 12px 15px;
+  background: #fff;
   position: sticky;
   top: 0;
   z-index: 100;
+  cursor: pointer;
 }
 
-.header-content {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 12px 20px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.logo-icon {
-  font-size: 28px;
-}
-
-.logo-text {
-  font-size: 20px;
-  font-weight: 600;
+.location-icon {
+  font-size: 18px;
   color: #ff6b00;
 }
 
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 15px;
+.location-text {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  margin-left: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.welcome-text {
-  color: #666;
+.arrow-icon {
+  font-size: 12px;
+  color: #999;
+  margin-right: 15px;
+}
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  max-width: 200px;
+  padding: 8px 12px;
+  background: #f5f5f5;
+  border-radius: 20px;
+}
+
+.search-icon {
   font-size: 14px;
+  color: #999;
+}
+
+.search-placeholder {
+  font-size: 13px;
+  color: #999;
+  margin-left: 6px;
 }
 
 /* 商家信息 */
 .restaurant-info {
-  background: linear-gradient(135deg, #ff6b00 0%, #ff8c33 100%);
-  padding: 20px 0;
+  position: relative;
 }
 
 .restaurant-banner {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.banner-img {
+  height: 160px;
+  background: linear-gradient(135deg, #ff6b00 0%, #ff8c33 50%, #ffa85c 100%);
+  position: relative;
+}
+
+.banner-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(to bottom, transparent 40%, rgba(0, 0, 0, 0.5) 100%);
 }
 
 .restaurant-detail {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 15px;
   display: flex;
-  align-items: flex-start;
-  gap: 20px;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.logo-wrapper {
+  position: relative;
 }
 
 .restaurant-logo {
-  width: 80px;
-  height: 80px;
-  border-radius: 8px;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
   object-fit: cover;
-  border: 2px solid #fff;
+  border: 3px solid #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.brand-badge {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
+  color: #fff;
+  font-size: 10px;
+  border-radius: 10px;
+  font-weight: 500;
 }
 
 .restaurant-text {
@@ -601,40 +1097,192 @@ onMounted(() => {
 }
 
 .restaurant-name {
-  font-size: 24px;
+  font-size: 18px;
   font-weight: 600;
-  margin-bottom: 10px;
-}
-
-.restaurant-tags {
+  margin-bottom: 6px;
   display: flex;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
 }
 
-.tag {
-  background-color: rgba(255, 255, 255, 0.2);
-  border: none;
-  color: #fff;
-}
-
-.restaurant-meta {
+.rating-bar {
   display: flex;
-  gap: 20px;
-  font-size: 14px;
-  opacity: 0.9;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
 }
 
 .rating {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
   color: #ffd700;
   font-weight: 500;
 }
 
+.rating .el-icon {
+  font-size: 14px;
+}
+
+.score-label {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.month-sales {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.divider {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.delivery-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.delivery-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.delivery-label {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.promo-tags {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.promo-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.promo-label {
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-weight: 500;
+}
+
+.promo-label.new {
+  background: #ff6b00;
+  color: #fff;
+}
+
+.promo-label.full {
+  background: #ff4757;
+  color: #fff;
+}
+
+.promo-label.discount {
+  background: #ffa502;
+  color: #fff;
+}
+
+.promo-text {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.more-promo {
+  color: rgba(255, 255, 255, 0.8);
+  padding: 0;
+}
+
+/* 广告条 */
+.ad-banner {
+  background: linear-gradient(135deg, #fff5e6, #ffe4cc);
+  margin: 10px 15px;
+  padding: 10px 15px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+}
+
+.ad-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ad-content .el-icon {
+  font-size: 16px;
+  color: #ff6b00;
+}
+
+.ad-text {
+  font-size: 13px;
+  color: #ff6b00;
+  font-weight: 500;
+}
+
+/* 分类Tab栏 */
+.category-tabs {
+  background: #fff;
+  position: sticky;
+  top: 45px;
+  z-index: 99;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.tabs-wrapper {
+  display: flex;
+  overflow-x: auto;
+  padding: 0 10px;
+  scrollbar-width: none;
+}
+
+.tabs-wrapper::-webkit-scrollbar {
+  display: none;
+}
+
+.tab-item {
+  flex-shrink: 0;
+  padding: 12px 16px;
+  font-size: 14px;
+  color: #666;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.3s;
+}
+
+.tab-item.active {
+  color: #ff6b00;
+  font-weight: 600;
+}
+
+.tab-indicator {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 3px;
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
+  border-radius: 2px;
+}
+
+.tab-badge {
+  position: absolute;
+  top: 8px;
+  right: 4px;
+}
+
 /* 主要内容 */
 .main-content {
-  max-width: 1200px;
-  margin: 20px auto;
-  padding: 0 20px;
+  padding: 10px 15px;
 }
 
 .content-wrapper {
@@ -645,9 +1293,9 @@ onMounted(() => {
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
 }
 
-/* 左侧分类 */
+/* 左侧分类菜单（PC端） */
 .category-sidebar {
-  width: 120px;
+  width: 100px;
   background-color: #f8f8f8;
   border-right: 1px solid #eee;
 }
@@ -662,7 +1310,7 @@ onMounted(() => {
   cursor: pointer;
   position: relative;
   transition: all 0.3s;
-  font-size: 14px;
+  font-size: 13px;
   color: #666;
 }
 
@@ -683,9 +1331,9 @@ onMounted(() => {
   left: 0;
   top: 50%;
   transform: translateY(-50%);
-  width: 4px;
-  height: 20px;
-  background-color: #ff6b00;
+  width: 3px;
+  height: 16px;
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
   border-radius: 0 2px 2px 0;
 }
 
@@ -696,53 +1344,101 @@ onMounted(() => {
 .category-badge {
   position: absolute;
   right: 5px;
-  top: 10px;
+  top: 8px;
 }
 
 /* 右侧菜品列表 */
 .dish-list-container {
   flex: 1;
-  padding: 15px;
-  max-height: calc(100vh - 300px);
+  padding: 10px;
+  max-height: calc(100vh - 400px);
   overflow-y: auto;
 }
 
 .dish-category {
-  margin-bottom: 20px;
+  margin-bottom: 15px;
+}
+
+.category-title-bar {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #f5f5f5;
 }
 
 .category-title {
   font-size: 16px;
   font-weight: 600;
   color: #333;
-  padding: 10px 0;
-  border-bottom: 2px solid #ff6b00;
-  margin-bottom: 15px;
 }
 
-.dish-list {
+.category-desc {
+  font-size: 12px;
+  color: #999;
+  margin-top: 2px;
+}
+
+.dish-grid {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 12px;
 }
 
-.dish-item {
+.dish-card {
   display: flex;
-  gap: 15px;
+  gap: 12px;
   padding: 10px;
   border-radius: 8px;
+  cursor: pointer;
   transition: background-color 0.3s;
 }
 
-.dish-item:hover {
-  background-color: #f9f9f9;
+.dish-card:hover {
+  background-color: #fafafa;
+}
+
+.dish-img-wrapper {
+  position: relative;
+  flex-shrink: 0;
 }
 
 .dish-image {
-  width: 90px;
-  height: 90px;
+  width: 96px;
+  height: 96px;
   border-radius: 8px;
   object-fit: cover;
+}
+
+.dish-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  background: linear-gradient(135deg, #ff6b00, #ff4757);
+  color: #fff;
+  font-size: 10px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.dish-badge.new {
+  background: linear-gradient(135deg, #ffa502, #ff6348);
+}
+
+.dish-tag {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 6px;
+  background: rgba(255, 107, 0, 0.9);
+  color: #fff;
+  font-size: 10px;
+  border-radius: 4px;
+  font-weight: 500;
 }
 
 .dish-info {
@@ -753,24 +1449,25 @@ onMounted(() => {
 }
 
 .dish-name {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 500;
   color: #333;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
 
 .dish-description {
   font-size: 12px;
   color: #999;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .dish-sales {
-  font-size: 12px;
-  color: #999;
+  font-size: 11px;
+  color: #bbb;
 }
 
 .dish-bottom {
@@ -779,7 +1476,13 @@ onMounted(() => {
   align-items: center;
 }
 
-.dish-price {
+.price-wrapper {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.current-price {
   display: flex;
   align-items: baseline;
 }
@@ -787,12 +1490,19 @@ onMounted(() => {
 .price-symbol {
   font-size: 12px;
   color: #ff6b00;
+  font-weight: 600;
 }
 
 .price-value {
   font-size: 18px;
   font-weight: 600;
   color: #ff6b00;
+}
+
+.original-price {
+  font-size: 12px;
+  color: #ccc;
+  text-decoration: line-through;
 }
 
 .dish-actions {
@@ -806,26 +1516,35 @@ onMounted(() => {
   font-weight: 500;
   min-width: 20px;
   text-align: center;
+  color: #333;
 }
 
 .action-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   transition: all 0.3s;
+  padding: 0;
 }
 
 .plus-btn {
-  background-color: #ff6b00;
-  border-color: #ff6b00;
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
+  border: none;
   color: #fff;
+  box-shadow: 0 2px 8px rgba(255, 107, 0, 0.3);
 }
 
 .plus-btn:hover {
-  background-color: #e65c00;
-  border-color: #e65c00;
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(255, 107, 0, 0.4);
 }
 
 .minus-btn {
-  background-color: #fff;
-  border-color: #ddd;
+  background: #fff;
+  border: 1px solid #ddd;
   color: #666;
 }
 
@@ -837,10 +1556,10 @@ onMounted(() => {
 /* 底部购物车栏 */
 .cart-bar {
   position: fixed;
-  bottom: 0;
+  bottom: 60px;
   left: 0;
   right: 0;
-  background-color: #fff;
+  background: #fff;
   box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.1);
   z-index: 1000;
 }
@@ -848,7 +1567,7 @@ onMounted(() => {
 .cart-wrapper {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 10px 20px;
+  padding: 10px 15px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -857,24 +1576,27 @@ onMounted(() => {
 .cart-left {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 12px;
   cursor: pointer;
+  flex: 1;
 }
 
 .cart-icon-wrapper {
   position: relative;
-  width: 50px;
-  height: 50px;
-  background-color: #ff6b00;
+  width: 48px;
+  height: 48px;
+  background: #ccc;
   border-radius: 50%;
   display: flex;
   justify-content: center;
   align-items: center;
   transition: all 0.3s;
+  margin-top: -20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
-.cart-icon-wrapper:hover {
-  background-color: #e65c00;
+.cart-icon-wrapper.has-items {
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
 }
 
 .cart-icon {
@@ -888,20 +1610,31 @@ onMounted(() => {
   right: -5px;
 }
 
-.cart-price {
+.cart-price-wrapper {
   display: flex;
   flex-direction: column;
 }
 
-.price-label {
-  font-size: 12px;
-  color: #999;
+.cart-price {
+  display: flex;
+  align-items: baseline;
 }
 
-.price-value {
-  font-size: 20px;
+.cart-price .price-symbol {
+  font-size: 12px;
+  color: #ff6b00;
+  font-weight: 600;
+}
+
+.cart-price .price-value {
+  font-size: 22px;
   font-weight: 600;
   color: #ff6b00;
+}
+
+.delivery-tip {
+  font-size: 11px;
+  color: #999;
 }
 
 .cart-right {
@@ -910,40 +1643,45 @@ onMounted(() => {
 }
 
 .checkout-btn {
-  padding: 12px 30px;
-  font-size: 16px;
+  height: 40px;
+  padding: 0 24px;
+  border-radius: 20px;
+  font-size: 14px;
   font-weight: 500;
-  background-color: #ff6b00;
-  border-color: #ff6b00;
-  border-radius: 25px;
-}
-
-.checkout-btn:hover,
-.checkout-btn:focus {
-  background-color: #e65c00;
-  border-color: #e65c00;
+  border: none;
+  transition: all 0.3s;
 }
 
 .checkout-btn.disabled {
-  background-color: #ccc;
-  border-color: #ccc;
+  background: #ddd;
+  color: #999;
   cursor: not-allowed;
 }
 
-/* 购物车面板 */
+.checkout-btn.can-checkout {
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
+  color: #fff;
+  box-shadow: 0 4px 15px rgba(255, 107, 0, 0.3);
+}
+
+.checkout-btn.can-checkout:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(255, 107, 0, 0.4);
+}
+
 .cart-panel {
   position: fixed;
-  bottom: 70px;
+  bottom: 120px;
   left: 0;
   right: 0;
-  max-width: 1200px;
-  margin: 0 auto;
-  background-color: #fff;
-  border-radius: 12px 12px 0 0;
-  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.1);
+  max-height: 50vh;
+  background: #fff;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.1);
   z-index: 999;
-  max-height: 300px;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .cart-panel-header {
@@ -951,18 +1689,22 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 15px 20px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid #f0f0f0;
+  flex-shrink: 0;
 }
 
 .cart-panel-title {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   color: #333;
 }
 
 .clear-btn {
+  font-size: 13px;
   color: #999;
-  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .clear-btn:hover {
@@ -970,14 +1712,13 @@ onMounted(() => {
 }
 
 .cart-panel-content {
-  padding: 10px 20px;
-  max-height: 200px;
+  flex: 1;
   overflow-y: auto;
+  padding: 10px 20px;
 }
 
 .cart-item {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   padding: 12px 0;
   border-bottom: 1px solid #f5f5f5;
@@ -987,20 +1728,31 @@ onMounted(() => {
   border-bottom: none;
 }
 
+.cart-item-img {
+  width: 60px;
+  height: 60px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
 .cart-item-info {
+  flex: 1;
+  margin-left: 12px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .cart-item-name {
   font-size: 14px;
+  font-weight: 500;
   color: #333;
 }
 
 .cart-item-price {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   color: #ff6b00;
 }
 
@@ -1010,27 +1762,38 @@ onMounted(() => {
   gap: 10px;
 }
 
-/* 遮罩层 */
+.cart-item-actions .quantity {
+  min-width: 24px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+}
+
+.cart-item-actions .action-btn {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50%;
+  padding: 0;
+}
+
+.cart-item-actions .action-btn.plus {
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
+  border: none;
+  color: #fff;
+}
+
 .overlay {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  bottom: 70px;
-  background-color: rgba(0, 0, 0, 0.5);
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
   z-index: 998;
-}
-
-/* 过渡动画 */
-.cart-panel-enter-active,
-.cart-panel-leave-active {
-  transition: all 0.3s ease;
-}
-
-.cart-panel-enter-from,
-.cart-panel-leave-to {
-  transform: translateY(100%);
-  opacity: 0;
 }
 
 .fade-enter-active,
@@ -1043,207 +1806,935 @@ onMounted(() => {
   opacity: 0;
 }
 
-/* 订单弹窗样式 */
-.order-summary {
-  padding: 10px 0;
+.cart-panel-enter-active,
+.cart-panel-leave-active {
+  transition: all 0.3s ease;
 }
 
-.order-section {
-  margin-bottom: 20px;
+.cart-panel-enter-from,
+.cart-panel-leave-to {
+  transform: translateY(100%);
+  opacity: 0;
 }
 
-.section-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 12px;
-  padding-left: 10px;
-  border-left: 3px solid #ff6b00;
+.dish-detail-dialog :deep(.el-dialog) {
+  border-radius: 16px;
+  overflow: hidden;
 }
 
-.restaurant-info-summary {
+.dish-detail-dialog :deep(.el-dialog__header) {
+  display: none;
+}
+
+.dish-detail-dialog :deep(.el-dialog__body) {
+  padding: 0;
+}
+
+.dish-detail-content {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
 }
 
-.small-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: 4px;
+.detail-img-wrapper {
+  position: relative;
+  width: 100%;
+  height: 250px;
+  flex-shrink: 0;
+}
+
+.detail-image {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
 
-.order-items {
-  background-color: #f9f9f9;
-  border-radius: 8px;
-  padding: 10px 15px;
-}
-
-.order-item {
+.detail-close {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  width: 36px;
+  height: 36px;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 50%;
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid #eee;
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.3s;
 }
 
-.order-item:last-child {
-  border-bottom: none;
+.detail-close:hover {
+  background: rgba(0, 0, 0, 0.7);
+  transform: scale(1.1);
 }
 
-.order-item-left {
+.detail-badges {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.badge-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 2px;
+  padding: 4px 10px;
+  background: linear-gradient(135deg, #ff6b00, #ff4757);
+  color: #fff;
+  font-size: 12px;
+  border-radius: 4px;
+  font-weight: 500;
 }
 
-.order-item-name {
-  font-size: 14px;
+.badge-item.new {
+  background: linear-gradient(135deg, #ffa502, #ff6348);
+}
+
+.detail-info {
+  padding: 20px;
+  flex: 1;
+}
+
+.detail-name {
+  font-size: 20px;
+  font-weight: 600;
   color: #333;
+  margin-bottom: 8px;
 }
 
-.order-item-quantity {
+.detail-desc {
+  font-size: 13px;
+  color: #666;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+
+.detail-meta {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.meta-item {
   font-size: 12px;
   color: #999;
 }
 
-.order-item-price {
-  font-size: 14px;
-  font-weight: 500;
-  color: #ff6b00;
-}
-
-.delivery-info {
-  background-color: #f9f9f9;
-  border-radius: 8px;
-  padding: 15px;
-}
-
-.payment-options {
+.detail-price-wrapper {
   display: flex;
-  gap: 20px;
-}
-
-.order-total {
-  border-top: 1px solid #eee;
-  padding-top: 15px;
-}
-
-.total-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-  font-size: 14px;
-}
-
-.total-label {
-  color: #666;
-}
-
-.total-value {
-  color: #333;
-}
-
-.grand-total {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed #eee;
-}
-
-.grand-value {
-  font-size: 18px;
-  font-weight: 600;
-  color: #ff6b00;
-}
-
-/* 成功弹窗 */
-.success-content {
-  text-align: center;
-  padding: 20px 0;
-}
-
-.success-icon {
+  align-items: baseline;
+  gap: 8px;
   margin-bottom: 20px;
 }
 
-.success-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 10px;
+.detail-current-price {
+  display: flex;
+  align-items: baseline;
 }
 
-.success-text {
-  font-size: 14px;
-  color: #666;
-  margin-bottom: 15px;
-}
-
-.order-number {
+.detail-current-price .symbol {
   font-size: 14px;
   color: #ff6b00;
+  font-weight: 600;
+}
+
+.detail-current-price .value {
+  font-size: 28px;
+  font-weight: 600;
+  color: #ff6b00;
+}
+
+.detail-original-price {
+  font-size: 14px;
+  color: #ccc;
+  text-decoration: line-through;
+}
+
+.detail-action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.action-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.detail-action-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+}
+
+.detail-action-btn.minus {
+  background: #fff;
+  border: 1px solid #ddd;
+  color: #666;
+}
+
+.detail-action-btn.plus {
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
+  border: none;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(255, 107, 0, 0.3);
+}
+
+.detail-quantity {
+  min-width: 28px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+  color: #333;
+}
+
+.checkout-dialog :deep(.el-dialog) {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.checkout-dialog :deep(.el-dialog__header) {
+  padding: 16px 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.checkout-dialog :deep(.el-dialog__title) {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+}
+
+.checkout-dialog :deep(.el-dialog__body) {
+  padding: 15px 20px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.checkout-dialog :deep(.el-dialog__footer) {
+  padding: 15px 20px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.checkout-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}
+
+.manage-btn {
+  font-size: 12px;
+  color: #ff6b00;
+}
+
+.delivery-type-section {
+  background: #fafafa;
+  border-radius: 12px;
+  padding: 15px;
+}
+
+.delivery-type-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.delivery-type-item {
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  background: #fff;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: all 0.3s;
+}
+
+.delivery-type-item.active {
+  border-color: #ff6b00;
+  background: #fff5f0;
+}
+
+.type-icon-wrapper {
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
+  border-radius: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-right: 12px;
+}
+
+.type-icon-wrapper.pickup {
+  background: linear-gradient(135deg, #67c23a, #85ce61);
+}
+
+.type-icon {
+  font-size: 20px;
+  color: #fff;
+}
+
+.type-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.type-name {
+  font-size: 14px;
   font-weight: 500;
+  color: #333;
+}
+
+.type-desc {
+  font-size: 12px;
+  color: #999;
+}
+
+.type-radio {
+  margin-left: 10px;
+}
+
+.address-section {
+  background: #fafafa;
+  border-radius: 12px;
+  padding: 15px;
+}
+
+.address-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.add-address-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: #fff;
+  border-radius: 8px;
+  border: 2px dashed #ddd;
+  cursor: pointer;
+  transition: all 0.3s;
+  gap: 8px;
+}
+
+.add-address-card:hover {
+  border-color: #ff6b00;
+  background: #fff5f0;
+}
+
+.add-icon {
+  font-size: 18px;
+  color: #999;
+}
+
+.add-text {
+  font-size: 14px;
+  color: #666;
+}
+
+.address-item {
+  display: flex;
+  align-items: flex-start;
+  padding: 12px;
+  background: #fff;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: all 0.3s;
+}
+
+.address-item.selected {
+  border-color: #ff6b00;
+  background: #fff5f0;
+}
+
+.address-content {
+  flex: 1;
+}
+
+.address-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.address-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+}
+
+.address-phone {
+  font-size: 14px;
+  color: #666;
+}
+
+.address-detail {
+  font-size: 12px;
+  color: #999;
+  line-height: 1.5;
+}
+
+.address-radio {
+  margin-left: 10px;
+  margin-top: 4px;
+}
+
+.pickup-section {
+  background: #fafafa;
+  border-radius: 12px;
+  padding: 15px;
+}
+
+.pickup-info-card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.pickup-location {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.pickup-location .location-icon {
+  font-size: 18px;
+  color: #ff6b00;
+  margin-top: 2px;
+}
+
+.location-detail {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shop-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+}
+
+.shop-address {
+  font-size: 12px;
+  color: #999;
+}
+
+.pickup-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.time-label {
+  font-size: 13px;
+  color: #666;
+}
+
+.order-goods-section {
+  background: #fafafa;
+  border-radius: 12px;
+  padding: 15px;
+}
+
+.goods-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.goods-item {
+  display: flex;
+  align-items: center;
+  padding: 10px;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.goods-img {
+  width: 50px;
+  height: 50px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.goods-info {
+  flex: 1;
+  margin-left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.goods-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+}
+
+.goods-price {
+  font-size: 12px;
+  color: #ff6b00;
+  font-weight: 500;
+}
+
+.goods-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.goods-quantity {
+  font-size: 12px;
+  color: #999;
+}
+
+.goods-subtotal {
+  font-size: 13px;
+  font-weight: 600;
+  color: #333;
+}
+
+.fee-section {
+  background: #fafafa;
+  border-radius: 12px;
+  padding: 15px;
+}
+
+.fee-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fee-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+
+.fee-label {
+  color: #666;
+}
+
+.fee-value {
+  color: #333;
+  font-weight: 500;
+}
+
+.fee-row.discount .fee-value {
+  color: #ff6b00;
+}
+
+.fee-row.total {
+  padding-top: 10px;
+  border-top: 1px solid #e0e0e0;
+  margin-top: 5px;
+}
+
+.fee-row.total .fee-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}
+
+.total-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: #ff6b00;
+}
+
+.payment-section {
+  background: #fafafa;
+  border-radius: 12px;
+  padding: 15px;
+}
+
+.payment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.payment-item {
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  background: #fff;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: all 0.3s;
+}
+
+.payment-item.selected {
+  border-color: #ff6b00;
+  background: #fff5f0;
+}
+
+.payment-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-right: 12px;
+}
+
+.payment-icon.wechat {
+  background: #07c160;
+  color: #fff;
+}
+
+.payment-icon.alipay {
+  background: #1677ff;
+  color: #fff;
+}
+
+.payment-icon.cash {
+  background: #67c23a;
+  color: #fff;
+}
+
+.payment-name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+}
+
+.payment-radio {
+  margin-left: 10px;
 }
 
 .dialog-footer {
   display: flex;
-  justify-content: flex-end;
-  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
 }
 
-/* 响应式 */
-@media (max-width: 768px) {
-  .content-wrapper {
-    flex-direction: column;
+.footer-price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.footer-label {
+  font-size: 13px;
+  color: #666;
+}
+
+.footer-value {
+  font-size: 20px;
+  font-weight: 600;
+  color: #ff6b00;
+}
+
+.cancel-btn {
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  border: 1px solid #ddd;
+  color: #666;
+}
+
+.submit-btn {
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
+  border: none;
+  color: #fff;
+  box-shadow: 0 4px 15px rgba(255, 107, 0, 0.3);
+}
+
+.submit-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(255, 107, 0, 0.4);
+}
+
+.success-dialog :deep(.el-dialog) {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.success-dialog :deep(.el-dialog__header) {
+  display: none;
+}
+
+.success-dialog :deep(.el-dialog__body) {
+  padding: 30px 25px;
+}
+
+.success-content {
+  text-align: center;
+}
+
+.success-icon-wrapper {
+  margin-bottom: 20px;
+}
+
+.success-icon {
+  animation: pulse 0.5s ease-in-out;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.success-title {
+  font-size: 22px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
+}
+
+.success-text {
+  font-size: 13px;
+  color: #999;
+  margin-bottom: 25px;
+}
+
+.order-info-card {
+  background: #fafafa;
+  border-radius: 12px;
+  padding: 15px;
+  margin-bottom: 20px;
+}
+
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.info-row:last-child {
+  border-bottom: none;
+}
+
+.info-label {
+  font-size: 13px;
+  color: #666;
+}
+
+.info-value {
+  font-size: 13px;
+  color: #333;
+  font-weight: 500;
+}
+
+.info-value.price {
+  color: #ff6b00;
+  font-size: 16px;
+}
+
+.success-footer {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  padding-top: 10px;
+}
+
+.view-btn {
+  padding: 10px 28px;
+  border-radius: 8px;
+  font-size: 14px;
+  border: 1px solid #ddd;
+  color: #666;
+}
+
+.continue-btn {
+  padding: 10px 28px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
+  border: none;
+  color: #fff;
+  box-shadow: 0 4px 15px rgba(255, 107, 0, 0.3);
+}
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+  background: #fff;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+  z-index: 1000;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: all 0.3s;
+  padding: 5px 20px;
+}
+
+.nav-item.active .nav-icon {
+  color: #ff6b00;
+}
+
+.nav-item.active .nav-text {
+  color: #ff6b00;
+}
+
+.nav-icon {
+  font-size: 22px;
+  color: #999;
+  transition: color 0.3s;
+}
+
+.nav-text {
+  font-size: 11px;
+  color: #999;
+  transition: color 0.3s;
+}
+
+@media (min-width: 768px) {
+  .restaurant-container {
+    padding-bottom: 70px;
   }
   
-  .category-sidebar {
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid #eee;
-  }
-  
-  .category-list {
-    display: flex;
-    overflow-x: auto;
-    padding: 10px;
-    gap: 10px;
-  }
-  
-  .category-item {
-    flex-shrink: 0;
-    padding: 8px 15px;
-    border-radius: 20px;
-    background-color: #f5f5f5;
-  }
-  
-  .category-item.active {
-    background-color: #ff6b00;
-    color: #fff;
-  }
-  
-  .category-item.active::before {
+  .category-tabs {
     display: none;
   }
   
-  .restaurant-detail {
+  .main-content {
+    padding: 15px;
+  }
+  
+  .content-wrapper {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  
+  .dish-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 15px;
+  }
+  
+  .dish-card {
     flex-direction: column;
-    align-items: center;
-    text-align: center;
+    padding: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
   }
   
-  .restaurant-tags {
-    justify-content: center;
+  .dish-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   }
   
-  .restaurant-meta {
-    justify-content: center;
+  .dish-img-wrapper {
+    width: 100%;
+    height: 160px;
   }
   
-  .dish-list-container {
-    max-height: none;
+  .dish-image {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+  
+  .dish-info {
+    padding: 12px;
+  }
+  
+  .dish-name {
+    font-size: 14px;
+  }
+  
+  .dish-description {
+    font-size: 11px;
+  }
+  
+  .dish-bottom {
+    margin-top: 8px;
+  }
+  
+  .price-value {
+    font-size: 16px;
+  }
+  
+  .cart-bar {
+    bottom: 0;
+  }
+  
+  .cart-wrapper {
+    max-width: 1200px;
+  }
+  
+  .cart-panel {
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 800px;
+    border-radius: 16px;
+  }
+  
+  .bottom-nav {
+    display: none;
   }
 }
 </style>

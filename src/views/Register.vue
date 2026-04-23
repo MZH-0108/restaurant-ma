@@ -51,10 +51,21 @@
         <el-form-item prop="email">
           <el-input
             v-model="registerForm.email"
-            placeholder="请输入邮箱地址"
+            placeholder="请输入邮箱地址（选填）"
             size="large"
             prefix-icon="Message"
             class="custom-input"
+          />
+        </el-form-item>
+        
+        <el-form-item prop="phone">
+          <el-input
+            v-model="registerForm.phone"
+            placeholder="请输入手机号（用于找回密码）"
+            size="large"
+            prefix-icon="Phone"
+            class="custom-input"
+            maxlength="11"
           />
         </el-form-item>
         
@@ -129,6 +140,7 @@ const agreement = ref(false)
 const registerForm = reactive({
   username: '',
   email: '',
+  phone: '',
   password: '',
   confirmPassword: ''
 })
@@ -149,8 +161,11 @@ const registerRules = {
     { min: 2, max: 20, message: '用户名长度在 2 到 20 个字符', trigger: 'blur' }
   ],
   email: [
-    { required: true, message: '请输入邮箱地址', trigger: 'blur' },
     { type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }
+  ],
+  phone: [
+    { required: true, message: '请输入手机号', trigger: 'blur' },
+    { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号', trigger: 'blur' }
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
@@ -172,6 +187,7 @@ const handleRegister = async () => {
         const result = userStore.register({
           username: registerForm.username,
           email: registerForm.email,
+          phone: registerForm.phone,
           password: registerForm.password
         })
         loading.value = false

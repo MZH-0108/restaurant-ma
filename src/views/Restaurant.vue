@@ -17,6 +17,15 @@
     <div class="restaurant-info">
       <div class="restaurant-banner">
         <div class="banner-img">
+          <div class="banner-pattern"></div>
+          <div class="banner-decoration">
+            <div class="deco-circle deco-1"></div>
+            <div class="deco-circle deco-2"></div>
+            <div class="deco-circle deco-3"></div>
+            <div class="deco-food food-1">🍜</div>
+            <div class="deco-food food-2">🥘</div>
+            <div class="deco-food food-3">🍚</div>
+          </div>
           <div class="banner-overlay"></div>
         </div>
         <div class="restaurant-detail">
@@ -989,7 +998,27 @@ const dishes = ref([
   // 甜点
   { id: 19, categoryId: 7, name: '芒果布丁', price: 15, sales: 765, description: '香甜可口，入口即化，新鲜芒果', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=mango%20pudding%20in%20small%20glass%20cup%20topped%20with%20fresh%20mango%20slice%20professional%20food%20photography&image_size=square' },
   { id: 20, categoryId: 7, name: '双皮奶', price: 12, sales: 543, description: '奶香浓郁，口感细腻，经典港式', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20double%20skin%20milk%20pudding%20in%20white%20bowl%20smooth%20creamy%20professional%20food%20photography&image_size=square' },
-  { id: 21, categoryId: 7, name: '杨枝甘露', price: 18, sales: 321, description: '经典港式甜品，芒果、西柚、西米', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Hong%20Kong%20style%20mango%20pomelo%20sago%20dessert%20in%20glass%20bowl%20professional%20food%20photography&image_size=square' }
+  { id: 21, categoryId: 7, name: '杨枝甘露', price: 18, sales: 321, description: '经典港式甜品，芒果、西柚、西米', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Hong%20Kong%20style%20mango%20pomelo%20sago%20dessert%20in%20glass%20bowl%20professional%20food%20photography&image_size=square' },
+  
+  // 更多热销推荐
+  { id: 22, categoryId: 1, name: '鱼香肉丝', price: 32, originalPrice: 38, sales: 756, description: '经典川菜，肉丝嫩滑，鱼香味浓郁，下饭神器', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Yuxiang%20Shredded%20Pork%20with%20wood%20ear%20mushroom%20bamboo%20shoot%20professional%20food%20photography&image_size=square', isHot: true },
+  { id: 23, categoryId: 1, name: '回锅肉', price: 35, originalPrice: 42, sales: 623, description: '四川名菜，五花肉肥而不腻，蒜苗飘香，经典下饭菜', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Huiguorou%20twice%20cooked%20pork%20with%20garlic%20sprouts%20in%20white%20plate%20professional%20food%20photography&image_size=square', isHot: true, tag: '人气' },
+  { id: 24, categoryId: 1, name: '剁椒鱼头', price: 68, originalPrice: 88, sales: 345, description: '湖南名菜，鱼头鲜嫩，剁椒香辣，汤汁浓郁', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Duo%20Jiao%20Yu%20Tou%20steamed%20fish%20head%20with%20chopped%20red%20chili%20in%20large%20ceramic%20plate%20professional%20food%20photography&image_size=square', tag: '招牌' },
+  
+  // 更多主食
+  { id: 25, categoryId: 2, name: '葱油拌面', price: 15, sales: 1876, description: '上海风味，葱油香浓，面条劲道', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Scallion%20Oil%20Noodles%20Shanghai%20style%20with%20green%20onion%20in%20white%20bowl%20professional%20food%20photography&image_size=square', isNew: true },
+  { id: 26, categoryId: 2, name: '炒河粉', price: 16, sales: 1456, description: '广东风味，河粉爽滑，蛋香浓郁', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Stir%20Fried%20Rice%20Noodles%20Guangdong%20style%20with%20egg%20bean%20sprouts%20in%20white%20plate%20professional%20food%20photography&image_size=square' },
+  { id: 27, categoryId: 2, name: '小笼包', price: 22, sales: 2345, description: '上海小笼包，皮薄馅大，汤汁鲜美', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Xiaolongbao%20soup%20dumplings%20in%20bamboo%20steamer%20with%20vinegar%20dipping%20sauce%20professional%20food%20photography&image_size=square', isHot: true, tag: '人气' },
+  
+  // 更多热菜
+  { id: 28, categoryId: 3, name: '干煸四季豆', price: 26, sales: 567, description: '经典川菜，四季豆干香，肉末酥脆', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Dry%20Fried%20Green%20Beans%20Sichuan%20style%20with%20minced%20pork%20preserved%20vegetable%20in%20white%20plate%20professional%20food%20photography&image_size=square' },
+  { id: 29, categoryId: 3, name: '宫保虾球', price: 48, originalPrice: 58, sales: 432, description: '创新川菜，大虾饱满，花生酥脆，酸甜微辣', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Kung%20Pao%20Shrimp%20with%20peanuts%20dried%20chili%20in%20white%20ceramic%20bowl%20professional%20food%20photography&image_size=square', tag: '新品' },
+  { id: 30, categoryId: 3, name: '蒜蓉粉丝蒸虾', price: 58, originalPrice: 68, sales: 321, description: '大虾开背，蒜蓉飘香，粉丝入味', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20Steamed%20Shrimp%20with%20Garlic%20and%20Vermicelli%20in%20large%20ceramic%20plate%20professional%20food%20photography&image_size=square', isNew: true },
+  
+  // 更多饮品
+  { id: 31, categoryId: 6, name: '珍珠奶茶', price: 15, sales: 2567, description: '香浓奶茶，Q弹珍珠，经典口味', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Taiwanese%20bubble%20milk%20tea%20with%20tapioca%20pearls%20in%20plastic%20cup%20with%20straw%20professional%20product%20photography&image_size=square', isHot: true },
+  { id: 32, categoryId: 6, name: '柠檬茶', price: 10, sales: 1876, description: '新鲜柠檬，茶香浓郁，冰爽解渴', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20lemon%20tea%20with%20fresh%20lemon%20slices%20ice%20cubes%20in%20glass%20professional%20product%20photography&image_size=square' },
+  { id: 33, categoryId: 6, name: '酸梅汤', price: 8, sales: 1234, description: '传统配方，酸甜可口，消暑解渴', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20sour%20plum%20drink%20Suantang%20in%20glass%20cup%20with%20ice%20and%20plum%20decoration%20professional%20product%20photography&image_size=square' }
 ])
 
 // 根据分类ID获取菜品
@@ -1314,9 +1343,105 @@ onMounted(() => {
 }
 
 .banner-img {
-  height: 160px;
-  background: linear-gradient(135deg, #ff6b00 0%, #ff8c33 50%, #ffa85c 100%);
+  height: 180px;
+  background: linear-gradient(135deg, #ff6b00 0%, #ff8c33 30%, #ffa85c 60%, #ffc170 100%);
   position: relative;
+  overflow: hidden;
+}
+
+.banner-pattern {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: 
+    radial-gradient(circle at 20% 80%, rgba(255, 255, 255, 0.15) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.1) 0%, transparent 40%),
+    radial-gradient(circle at 50% 50%, rgba(255, 200, 100, 0.1) 0%, transparent 60%);
+}
+
+.banner-decoration {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.deco-circle {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  animation: float 6s ease-in-out infinite;
+}
+
+.deco-circle.deco-1 {
+  width: 120px;
+  height: 120px;
+  top: -40px;
+  right: -30px;
+  animation-delay: 0s;
+}
+
+.deco-circle.deco-2 {
+  width: 80px;
+  height: 80px;
+  top: 50%;
+  right: 20%;
+  animation-delay: 2s;
+}
+
+.deco-circle.deco-3 {
+  width: 60px;
+  height: 60px;
+  bottom: -20px;
+  left: 10%;
+  animation-delay: 4s;
+}
+
+.deco-food {
+  position: absolute;
+  font-size: 28px;
+  opacity: 0.3;
+  animation: bounce 4s ease-in-out infinite;
+}
+
+.deco-food.food-1 {
+  top: 20%;
+  left: 10%;
+  animation-delay: 0s;
+}
+
+.deco-food.food-2 {
+  top: 30%;
+  right: 15%;
+  animation-delay: 1.5s;
+}
+
+.deco-food.food-3 {
+  bottom: 40%;
+  left: 25%;
+  animation-delay: 3s;
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-15px) rotate(5deg);
+  }
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-10px) scale(1.1);
+  }
 }
 
 .banner-overlay {
@@ -1325,7 +1450,7 @@ onMounted(() => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(to bottom, transparent 40%, rgba(0, 0, 0, 0.5) 100%);
+  background: linear-gradient(to bottom, transparent 50%, rgba(0, 0, 0, 0.4) 100%);
 }
 
 .restaurant-detail {

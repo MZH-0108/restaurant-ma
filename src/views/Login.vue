@@ -158,13 +158,13 @@
             class="forgot-form"
             label-position="top"
           >
-            <el-form-item label="请输入手机号" prop="phone">
+            <el-form-item label="请输入用户名或手机号" prop="phone">
               <el-input
                 v-model="forgotForm.phone"
-                placeholder="请输入手机号"
+                placeholder="请输入用户名或手机号"
                 size="large"
                 prefix-icon="User"
-                maxlength="11"
+                maxlength="20"
               />
             </el-form-item>
             
@@ -306,8 +306,8 @@ const validateConfirmPassword = (rule, value, callback) => {
 
 const forgotRules = {
   phone: [
-    { required: true, message: '请输入手机号', trigger: 'blur' },
-    { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号', trigger: 'blur' }
+    { required: true, message: '请输入用户名或手机号', trigger: 'blur' },
+    { min: 2, max: 20, message: '用户名或手机号长度在 2 到 20 个字符', trigger: 'blur' }
   ],
   code: [
     { required: true, message: '请输入验证码', trigger: 'blur' },
@@ -371,11 +371,11 @@ const closeForgotDialog = () => {
 
 const sendForgotCode = () => {
   if (!forgotForm.phone) {
-    ElMessage.warning('请先输入手机号')
+    ElMessage.warning('请先输入用户名或手机号')
     return
   }
-  if (!/^1[3-9]\d{9}$/.test(forgotForm.phone)) {
-    ElMessage.warning('请输入正确的手机号')
+  if (forgotForm.phone.length < 2) {
+    ElMessage.warning('请输入有效的用户名或手机号')
     return
   }
   
@@ -411,7 +411,7 @@ const submitForgotPassword = async () => {
         
         if (userIndex === -1) {
           forgotLoading.value = false
-          ElMessage.error('未找到该手机号对应的账户')
+          ElMessage.error('未找到该用户名或手机号对应的账户')
           return
         }
         

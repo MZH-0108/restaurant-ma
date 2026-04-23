@@ -17,6 +17,12 @@ export const useUserStore = defineStore('user', () => {
     if (existingUser) {
       return { success: false, message: '用户名已存在' }
     }
+    if (userData.phone) {
+      const existingPhone = users.find(u => u.phone === userData.phone)
+      if (existingPhone) {
+        return { success: false, message: '手机号已被注册' }
+      }
+    }
     users.push(userData)
     localStorage.setItem('users', JSON.stringify(users))
     return { success: true, message: '注册成功' }
@@ -24,12 +30,30 @@ export const useUserStore = defineStore('user', () => {
 
   const validateLogin = (username, password) => {
     const users = JSON.parse(localStorage.getItem('users') || '[]')
-    const user = users.find(u => u.username === username && u.password === password)
+    const user = users.find(u => 
+      (u.username === username || u.phone === username) && u.password === password
+    )
     if (user) {
-      login({ username: user.username, email: user.email })
+      login({ username: user.username, email: user.email, phone: user.phone })
       return { success: true, message: '登录成功' }
     }
     return { success: false, message: '用户名或密码错误' }
+  }
+
+  const findUserByPhone = (phone) => {
+    const users = JSON.parse(localStorage.getItem('users') || '[]')
+    return users.find(u => u.phone === phone)
+  }
+
+  const updatePassword = (phone, newPassword) => {
+    const users = JSON.parse(localStorage.getItem('users') || '[]')
+    const userIndex = users.findIndex(u => u.phone === phone)
+    if (userIndex !== -1) {
+      users[userIndex].password = newPassword
+      localStorage.setItem('users', JSON.stringify(users))
+      return { success: true, message: '密码修改成功' }
+    }
+    return { success: false, message: '用户不存在' }
   }
 
   const logout = () => {
@@ -52,6 +76,8 @@ export const useUserStore = defineStore('user', () => {
     login,
     register,
     validateLogin,
+    findUserByPhone,
+    updatePassword,
     logout,
     checkLoginStatus
   }

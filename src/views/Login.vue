@@ -46,11 +46,10 @@
         <el-form-item prop="phone">
           <el-input
             v-model="loginForm.phone"
-            placeholder="请输入手机号"
+            placeholder="用户名/手机号"
             size="large"
             prefix-icon="User"
             class="custom-input"
-            maxlength="11"
           />
         </el-form-item>
         
@@ -277,8 +276,8 @@ const forgotForm = reactive({
 
 const passwordRules = {
   phone: [
-    { required: true, message: '请输入手机号', trigger: 'blur' },
-    { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号', trigger: 'blur' }
+    { required: true, message: '请输入用户名或手机号', trigger: 'blur' },
+    { min: 2, max: 20, message: '用户名或手机号长度在 2 到 20 个字符', trigger: 'blur' }
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },

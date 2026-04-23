@@ -1026,12 +1026,6 @@ const selectCategory = (categoryId) => {
   }
 }
 
-// 显示菜品详情
-const showDishDetail = (dish) => {
-  selectedDish.value = dish
-  showDishDialog.value = true
-}
-
 // 添加到购物车
 const addToCart = (dish) => {
   cartStore.addToCart(dish)

@@ -384,170 +384,195 @@
       custom-class="checkout-dialog"
       :scroll-lock="true"
     >
-      <div class="checkout-content">
-        <!-- 配送方式选择 -->
-        <div class="delivery-type-section">
-          <div class="section-header">
-            <span class="section-title">配送方式</span>
+      <!-- 配送方式标签页 -->
+      <div class="delivery-tabs-wrapper">
+        <div class="delivery-tabs">
+          <div 
+            class="delivery-tab-item" 
+            :class="{ active: deliveryType === 'takeout' }"
+            @click="deliveryType = 'takeout'"
+          >
+            <el-icon class="tab-icon"><Van /></el-icon>
+            <span class="tab-text">外卖配送</span>
+            <span class="tab-desc">预计{{ restaurantInfo.deliveryTime }}分钟送达</span>
           </div>
-          <div class="delivery-type-list">
-            <div 
-              class="delivery-type-item" 
-              :class="{ active: deliveryType === 'takeout' }"
-              @click="deliveryType = 'takeout'"
-            >
-              <div class="type-icon-wrapper">
-                <el-icon class="type-icon"><Van /></el-icon>
-              </div>
-              <div class="type-info">
-                <span class="type-name">外卖配送</span>
-                <span class="type-desc">预计{{ restaurantInfo.deliveryTime }}分钟送达</span>
-              </div>
-              <el-radio :model-value="deliveryType" value="takeout" class="type-radio"></el-radio>
-            </div>
-            <div 
-              class="delivery-type-item" 
-              :class="{ active: deliveryType === 'pickup' }"
-              @click="deliveryType = 'pickup'"
-            >
-              <div class="type-icon-wrapper pickup">
-                <el-icon class="type-icon"><Shop /></el-icon>
-              </div>
-              <div class="type-info">
-                <span class="type-name">到店自取</span>
-                <span class="type-desc">预计15分钟后可取</span>
-              </div>
-              <el-radio :model-value="deliveryType" value="pickup" class="type-radio"></el-radio>
-            </div>
+          <div 
+            class="delivery-tab-item" 
+            :class="{ active: deliveryType === 'pickup' }"
+            @click="deliveryType = 'pickup'"
+          >
+            <el-icon class="tab-icon"><Shop /></el-icon>
+            <span class="tab-text">到店自取</span>
+            <span class="tab-desc">预计15分钟后可取</span>
           </div>
         </div>
+      </div>
 
-        <!-- 收货地址（仅外卖配送显示） -->
-        <div class="address-section" v-if="deliveryType === 'takeout'">
-          <div class="section-header">
-            <span class="section-title">收货地址</span>
-            <el-button type="text" size="small" class="manage-btn" @click="goToAddresses">
-              管理
-            </el-button>
-          </div>
-          <div class="address-list">
-            <div 
-              v-if="orderStore.addresses.length === 0" 
-              class="add-address-card"
-              @click="goToAddresses"
-            >
-              <el-icon class="add-icon"><Plus /></el-icon>
-              <span class="add-text">添加收货地址</span>
+      <div class="checkout-content">
+        <!-- 外卖配送内容 -->
+        <div v-if="deliveryType === 'takeout'" class="takeout-content">
+          <!-- 收货地址 -->
+          <div class="address-section">
+            <div class="section-header">
+              <span class="section-title">收货地址</span>
+              <el-button type="text" size="small" class="manage-btn" @click="goToAddresses">
+                管理
+              </el-button>
             </div>
-            <template v-else>
-              <div
-                v-if="!showAllAddresses"
-                class="address-item selected"
-                @click="selectAddress(defaultAddress?.id)"
+            <div class="address-list">
+              <div 
+                v-if="orderStore.addresses.length === 0" 
+                class="add-address-card"
+                @click="goToAddresses"
               >
-                <div class="address-content">
-                  <div class="address-header">
-                    <span class="address-name">{{ defaultAddress?.name }}</span>
-                    <span class="address-phone">{{ defaultAddress?.phone }}</span>
-                    <el-tag v-if="defaultAddress?.isDefault" size="small" type="danger">默认</el-tag>
-                    <el-tag v-if="defaultAddress?.tag" size="small">{{ defaultAddress?.tag }}</el-tag>
-                  </div>
-                  <div class="address-detail">
-                    {{ defaultAddress?.province }}{{ defaultAddress?.city }}{{ defaultAddress?.district }}{{ defaultAddress?.detail }}
-                  </div>
-                </div>
+                <el-icon class="add-icon"><Plus /></el-icon>
+                <span class="add-text">添加收货地址</span>
               </div>
-              <div
-                v-if="showAllAddresses"
-                v-for="address in orderStore.addresses"
-                :key="address.id"
-                class="address-item"
-                :class="{ selected: selectedAddressId === address.id }"
-                @click="selectAddress(address.id)"
-              >
-                <div class="address-content">
-                  <div class="address-header">
-                    <span class="address-name">{{ address.name }}</span>
-                    <span class="address-phone">{{ address.phone }}</span>
-                    <el-tag v-if="address.isDefault" size="small" type="danger">默认</el-tag>
-                    <el-tag v-if="address.tag" size="small">{{ address.tag }}</el-tag>
-                  </div>
-                  <div class="address-detail">
-                    {{ address.province }}{{ address.city }}{{ address.district }}{{ address.detail }}
+              <template v-else>
+                <div
+                  v-if="!showAllAddresses"
+                  class="address-item selected"
+                  @click="selectAddress(defaultAddress?.id)"
+                >
+                  <div class="address-content">
+                    <div class="address-header">
+                      <span class="address-name">{{ defaultAddress?.name }}</span>
+                      <span class="address-phone">{{ defaultAddress?.phone }}</span>
+                      <el-tag v-if="defaultAddress?.isDefault" size="small" type="danger">默认</el-tag>
+                      <el-tag v-if="defaultAddress?.tag" size="small">{{ defaultAddress?.tag }}</el-tag>
+                    </div>
+                    <div class="address-detail">
+                      {{ defaultAddress?.province }}{{ defaultAddress?.city }}{{ defaultAddress?.district }}{{ defaultAddress?.detail }}
+                    </div>
                   </div>
                 </div>
-                <el-radio :model-value="selectedAddressId" :value="address.id" class="address-radio"></el-radio>
+                <div
+                  v-if="showAllAddresses"
+                  v-for="address in orderStore.addresses"
+                  :key="address.id"
+                  class="address-item"
+                  :class="{ selected: selectedAddressId === address.id }"
+                  @click="selectAddress(address.id)"
+                >
+                  <div class="address-content">
+                    <div class="address-header">
+                      <span class="address-name">{{ address.name }}</span>
+                      <span class="address-phone">{{ address.phone }}</span>
+                      <el-tag v-if="address.isDefault" size="small" type="danger">默认</el-tag>
+                      <el-tag v-if="address.tag" size="small">{{ address.tag }}</el-tag>
+                    </div>
+                    <div class="address-detail">
+                      {{ address.province }}{{ address.city }}{{ address.district }}{{ address.detail }}
+                    </div>
+                  </div>
+                  <el-radio :model-value="selectedAddressId" :value="address.id" class="address-radio"></el-radio>
+                </div>
+                <div 
+                  v-if="orderStore.addresses.length > 1"
+                  class="toggle-address-btn"
+                  @click="showAllAddresses = !showAllAddresses"
+                >
+                  <span>{{ showAllAddresses ? '收起' : `还有 ${orderStore.addresses.length - 1} 个地址` }}</span>
+                  <el-icon :class="{ rotated: showAllAddresses }"><ArrowDown /></el-icon>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- 配送时间 -->
+          <div class="delivery-time-section">
+            <div class="section-header">
+              <span class="section-title">配送时间</span>
+            </div>
+            <div class="delivery-time-tabs">
+              <div 
+                class="time-tab-item" 
+                :class="{ active: deliveryTimeType === 'asap' }"
+                @click="deliveryTimeType = 'asap'"
+              >
+                <span class="time-tab-text">立即配送</span>
+                <span class="time-tab-desc">预计{{ restaurantInfo.deliveryTime }}分钟送达</span>
               </div>
               <div 
-                v-if="orderStore.addresses.length > 1"
-                class="toggle-address-btn"
-                @click="showAllAddresses = !showAllAddresses"
+                class="time-tab-item" 
+                :class="{ active: deliveryTimeType === 'schedule' }"
+                @click="deliveryTimeType = 'schedule'"
               >
-                <span>{{ showAllAddresses ? '收起' : `还有 ${orderStore.addresses.length - 1} 个地址` }}</span>
-                <el-icon :class="{ rotated: showAllAddresses }"><ArrowDown /></el-icon>
-              </div>
-            </template>
-          </div>
-        </div>
-
-        <!-- 配送时间（仅外卖配送显示） -->
-        <div class="delivery-time-section" v-if="deliveryType === 'takeout'">
-          <div class="section-header">
-            <span class="section-title">配送时间</span>
-          </div>
-          <div class="delivery-time-tabs">
-            <div 
-              class="time-tab-item" 
-              :class="{ active: deliveryTimeType === 'asap' }"
-              @click="deliveryTimeType = 'asap'"
-            >
-              <span class="time-tab-text">立即配送</span>
-              <span class="time-tab-desc">预计{{ restaurantInfo.deliveryTime }}分钟送达</span>
-            </div>
-            <div 
-              class="time-tab-item" 
-              :class="{ active: deliveryTimeType === 'schedule' }"
-              @click="deliveryTimeType = 'schedule'"
-            >
-              <span class="time-tab-text">预约配送</span>
-              <span class="time-tab-desc">选择配送时间</span>
-            </div>
-          </div>
-          <div v-if="deliveryTimeType === 'schedule'" class="schedule-time-wrapper">
-            <el-select v-model="scheduledTime" placeholder="请选择预约时间" style="width: 100%;" size="large">
-              <el-option-group v-for="(group, index) in scheduleTimeGroups" :key="index" :label="group.label">
-                <el-option 
-                  v-for="time in group.times" 
-                  :key="time.value" 
-                  :label="time.label" 
-                  :value="time.value"
-                />
-              </el-option-group>
-            </el-select>
-          </div>
-        </div>
-
-        <!-- 取餐地址（仅到店自取显示） -->
-        <div class="pickup-section" v-else>
-          <div class="section-header">
-            <span class="section-title">取餐地址</span>
-          </div>
-          <div class="pickup-info-card">
-            <div class="pickup-location">
-              <el-icon class="location-icon"><Location /></el-icon>
-              <div class="location-detail">
-                <span class="shop-name">{{ restaurantInfo.name }}</span>
-                <span class="shop-address">北京市朝阳区xxx街道xxx号</span>
+                <span class="time-tab-text">预约配送</span>
+                <span class="time-tab-desc">选择配送时间</span>
               </div>
             </div>
-            <div class="pickup-time">
-              <span class="time-label">取餐时间</span>
-              <el-select v-model="pickupTime" placeholder="请选择取餐时间" size="small">
-                <el-option label="尽快取餐" value="asap" />
-                <el-option label="15分钟后" value="15min" />
-                <el-option label="30分钟后" value="30min" />
-                <el-option label="1小时后" value="1hour" />
+            <div v-if="deliveryTimeType === 'schedule'" class="schedule-time-wrapper">
+              <el-select v-model="scheduledTime" placeholder="请选择预约时间" style="width: 100%;" size="large">
+                <el-option-group v-for="(group, index) in scheduleTimeGroups" :key="index" :label="group.label">
+                  <el-option 
+                    v-for="time in group.times" 
+                    :key="time.value" 
+                    :label="time.label" 
+                    :value="time.value"
+                  />
+                </el-option-group>
               </el-select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 到店自取内容 -->
+        <div v-else class="pickup-content">
+          <!-- 取餐地址 -->
+          <div class="pickup-section">
+            <div class="section-header">
+              <span class="section-title">取餐地址</span>
+            </div>
+            <div class="pickup-info-card">
+              <div class="pickup-location">
+                <div class="location-icon-wrapper">
+                  <el-icon class="location-icon"><Location /></el-icon>
+                </div>
+                <div class="location-detail">
+                  <span class="shop-name">{{ restaurantInfo.name }}</span>
+                  <span class="shop-address">北京市朝阳区xxx街道xxx号</span>
+                </div>
+                <div class="location-distance">
+                  <span class="distance">0.5km</span>
+                </div>
+              </div>
+              <div class="pickup-time-section">
+                <div class="section-header">
+                  <span class="section-title">取餐时间</span>
+                </div>
+                <div class="pickup-time-options">
+                  <div 
+                    class="time-option" 
+                    :class="{ active: pickupTime === 'asap' }"
+                    @click="pickupTime = 'asap'"
+                  >
+                    <span class="time-option-text">尽快取餐</span>
+                    <span class="time-option-desc">约15分钟后</span>
+                  </div>
+                  <div 
+                    class="time-option" 
+                    :class="{ active: pickupTime === '15min' }"
+                    @click="pickupTime = '15min'"
+                  >
+                    <span class="time-option-text">15分钟后</span>
+                  </div>
+                  <div 
+                    class="time-option" 
+                    :class="{ active: pickupTime === '30min' }"
+                    @click="pickupTime = '30min'"
+                  >
+                    <span class="time-option-text">30分钟后</span>
+                  </div>
+                  <div 
+                    class="time-option" 
+                    :class="{ active: pickupTime === '1hour' }"
+                    @click="pickupTime = '1hour'"
+                  >
+                    <span class="time-option-text">1小时后</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -558,7 +583,12 @@
             <span class="section-title">订单商品</span>
           </div>
           <div class="goods-list">
-            <div v-for="item in cartStore.cartItems" :key="item.id" class="goods-item">
+            <div 
+              v-for="item in cartStore.cartItems" 
+              :key="item.id" 
+              class="goods-item"
+              @click="showDishDetail(item)"
+            >
               <img :src="item.image" :alt="item.name" class="goods-img" />
               <div class="goods-info">
                 <span class="goods-name">{{ item.name }}</span>
@@ -616,6 +646,7 @@
                 <el-icon><ChatDotRound /></el-icon>
               </div>
               <span class="payment-name">微信支付</span>
+              <span class="payment-tag">推荐</span>
               <el-radio :model-value="paymentMethod" value="wechat" class="payment-radio"></el-radio>
             </div>
             <div 
@@ -2278,6 +2309,226 @@ onMounted(() => {
   gap: 16px;
 }
 
+/* 配送方式标签页样式 */
+.delivery-tabs-wrapper {
+  margin: -15px -20px 15px -20px;
+  background: #fff;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.delivery-tabs {
+  display: flex;
+}
+
+.delivery-tab-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 12px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.delivery-tab-item::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #ff6b00, #ff8c33);
+  border-radius: 2px 2px 0 0;
+  transition: all 0.3s ease;
+}
+
+.delivery-tab-item.active {
+  background: linear-gradient(180deg, rgba(255, 107, 0, 0.05), transparent);
+}
+
+.delivery-tab-item.active::after {
+  width: 60%;
+}
+
+.delivery-tab-item.active.pickup::after {
+  background: linear-gradient(90deg, #67c23a, #85ce61);
+}
+
+.delivery-tab-item.active.pickup {
+  background: linear-gradient(180deg, rgba(103, 194, 58, 0.05), transparent);
+}
+
+.tab-icon {
+  font-size: 24px;
+  color: #999;
+  margin-bottom: 6px;
+  transition: all 0.3s ease;
+}
+
+.delivery-tab-item.active .tab-icon {
+  color: #ff6b00;
+}
+
+.delivery-tab-item.active.pickup .tab-icon {
+  color: #67c23a;
+}
+
+.tab-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #666;
+  margin-bottom: 2px;
+  transition: all 0.3s ease;
+}
+
+.delivery-tab-item.active .tab-text {
+  color: #ff6b00;
+}
+
+.delivery-tab-item.active.pickup .tab-text {
+  color: #67c23a;
+}
+
+.tab-desc {
+  font-size: 11px;
+  color: #999;
+}
+
+/* 到店自取内容样式 */
+.pickup-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pickup-info-card {
+  background: linear-gradient(135deg, #f8fff8, #f0fff0);
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid #e8f5e8;
+}
+
+.pickup-location {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px dashed #e0e0e0;
+  margin-bottom: 16px;
+}
+
+.location-icon-wrapper {
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(135deg, #67c23a, #85ce61);
+  border-radius: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.location-icon-wrapper .location-icon {
+  font-size: 22px;
+  color: #fff;
+}
+
+.location-detail {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shop-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #333;
+}
+
+.shop-address {
+  font-size: 12px;
+  color: #666;
+}
+
+.location-distance {
+  flex-shrink: 0;
+}
+
+.distance {
+  display: inline-block;
+  padding: 4px 10px;
+  background: linear-gradient(135deg, #67c23a, #85ce61);
+  color: #fff;
+  font-size: 11px;
+  border-radius: 12px;
+  font-weight: 500;
+}
+
+.pickup-time-section {
+  margin-top: 0;
+}
+
+.pickup-time-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.time-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 10px;
+  background: #fff;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 2px solid #e0e0e0;
+  transition: all 0.3s ease;
+}
+
+.time-option:hover {
+  border-color: #85ce61;
+  background: #f8fff8;
+}
+
+.time-option.active {
+  border-color: #67c23a;
+  background: linear-gradient(135deg, #f0fff0, #f8fff8);
+  box-shadow: 0 2px 8px rgba(103, 194, 58, 0.2);
+}
+
+.time-option-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 2px;
+}
+
+.time-option.active .time-option-text {
+  color: #67c23a;
+}
+
+.time-option-desc {
+  font-size: 11px;
+  color: #999;
+}
+
+/* 支付方式标签 */
+.payment-tag {
+  display: inline-block;
+  padding: 2px 6px;
+  background: linear-gradient(135deg, #ff6b00, #ff8c33);
+  color: #fff;
+  font-size: 10px;
+  border-radius: 4px;
+  margin-left: 8px;
+}
+
 .section-header {
   display: flex;
   justify-content: space-between;
@@ -2294,12 +2545,6 @@ onMounted(() => {
 .manage-btn {
   font-size: 12px;
   color: #ff6b00;
-}
-
-.delivery-type-section {
-  background: #fafafa;
-  border-radius: 12px;
-  padding: 15px;
 }
 
 .delivery-type-list {

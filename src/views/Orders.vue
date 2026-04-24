@@ -144,7 +144,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useOrderStore } from '@/stores/order'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -174,7 +174,7 @@ const filteredOrders = computed(() => {
   return orders.filter(o => o.status === activeTab.value)
 })
 
-onMounted(() => {
+const updateTabFromQuery = () => {
   if (route.query.status) {
     const status = route.query.status
     if (status === 'preparing' || status === 'delivering') {
@@ -183,7 +183,18 @@ onMounted(() => {
       activeTab.value = status
     }
   }
+}
+
+onMounted(() => {
+  updateTabFromQuery()
 })
+
+watch(
+  () => route.query.status,
+  () => {
+    updateTabFromQuery()
+  }
+)
 
 const switchTab = (tab) => {
   activeTab.value = tab

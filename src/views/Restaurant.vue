@@ -535,9 +535,7 @@
             </div>
             <div class="pickup-info-card">
               <div class="pickup-location">
-                <div class="location-icon-wrapper">
-                  <el-icon class="location-icon"><Location /></el-icon>
-                </div>
+                <img :src="restaurantInfo.logo" :alt="restaurantInfo.name" class="shop-logo" />
                 <div class="location-detail">
                   <span class="shop-name">{{ restaurantInfo.name }}</span>
                   <span class="shop-address">北京市朝阳区xxx街道xxx号</span>
@@ -2532,11 +2530,20 @@ onMounted(() => {
 
 .pickup-location {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   padding-bottom: 16px;
   border-bottom: 1px dashed #e0e0e0;
   margin-bottom: 16px;
+}
+
+.shop-logo {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 2px solid #e8f5e8;
+  flex-shrink: 0;
 }
 
 .location-icon-wrapper {

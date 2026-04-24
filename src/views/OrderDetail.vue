@@ -86,7 +86,7 @@
               <el-tag size="small" type="success">品质商家</el-tag>
             </div>
           </div>
-          <el-button type="primary" size="small" plain class="contact-btn" @click="contactSeller">
+          <el-button size="small" class="contact-btn" @click="contactSeller">
             联系商家
           </el-button>
         </div>
@@ -515,9 +515,18 @@ const evaluateOrder = () => {
 }
 
 .contact-btn {
-  border-color: #ff6b00;
+  border: 1px solid #ff6b00;
   color: #ff6b00;
   padding: 5px 12px;
+  background: #fff;
+}
+
+.contact-btn:hover,
+.contact-btn:focus,
+.contact-btn:active {
+  border-color: #ff8c33;
+  color: #ff8c33;
+  background: #fff5f0;
 }
 
 .goods-list {

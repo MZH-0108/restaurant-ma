@@ -193,7 +193,8 @@ watch(
   () => route.query.status,
   () => {
     updateTabFromQuery()
-  }
+  },
+  { immediate: true }
 )
 
 const switchTab = (tab) => {

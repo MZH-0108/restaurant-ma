@@ -938,9 +938,9 @@ const restaurantInfo = ref({
   logo: 'https://picsum.photos/seed/restaurant-logo/200/200',
   rating: 4.8,
   sales: 2856,
-  deliveryTime: 35,
-  minDelivery: 20,
-  deliveryFee: 5,
+  deliveryTime: 36,
+  minDelivery: 21,
+  deliveryFee: 6,
   isNew: true,
   promotions: [
     { type: 'new', label: '新', text: '新用户立减15元' },
@@ -1260,7 +1260,7 @@ const handleResize = () => {
 
 window.addEventListener('resize', handleResize)
 
-// 生成稳定的菜品图片URL（使用picsum.photos服务，以菜品ID为种子）
+// 生成稳定的菜品图片URL（使用picsum.photo服务，以菜品ID为种子）
 const getStableDishImage = (dishId) => {
   return `https://picsum.photos/seed/dish-${dishId}/300/300`
 }

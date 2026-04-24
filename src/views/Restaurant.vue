@@ -935,7 +935,7 @@ const totalAmount = computed(() => {
 // 商家信息
 const restaurantInfo = ref({
   name: '美味中餐厅',
-  logo: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20restaurant%20logo%20red%20gold%20traditional%20food%20style%20professional%20design&image_size=square',
+  logo: 'https://picsum.photos/seed/restaurant-logo/200/200',
   rating: 4.8,
   sales: 2856,
   deliveryTime: 35,
@@ -1260,10 +1260,20 @@ const handleResize = () => {
 
 window.addEventListener('resize', handleResize)
 
+// 生成稳定的菜品图片URL（使用picsum.photos服务，以菜品ID为种子）
+const getStableDishImage = (dishId) => {
+  return `https://picsum.photos/seed/dish-${dishId}/300/300`
+}
+
 // 检查登录状态
 onMounted(() => {
   userStore.checkLoginStatus()
   orderStore.loadAddresses()
+  
+  // 使用稳定的图片服务替换所有菜品图片
+  dishes.value.forEach(dish => {
+    dish.image = getStableDishImage(dish.id)
+  })
 })
 </script>
 

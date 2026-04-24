@@ -218,7 +218,7 @@ const route = useRoute()
 const router = useRouter()
 const orderStore = useOrderStore()
 
-const defaultRestaurantLogo = 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Chinese%20restaurant%20logo%20simple%20style&image_size=square'
+const defaultRestaurantLogo = 'https://picsum.photos/seed/restaurant-logo/200/200'
 
 const orderId = computed(() => route.params.id)
 const order = ref(null)
